@@ -26,7 +26,7 @@ const sim=await p.evaluate(()=>{
  scheduleAI=()=>{};later=()=>{};const stats={games:0,wins:0,ai:0,tranque:0,ties:0,bad:[],draws:0,passes:0,capicu:0,chuchazo:0,bothSides:0};
  const check=(tag)=>{const n=playerHand.length+aiHand.length+boneyard.length+chain.length;const ks=new Set([...playerHand,...aiHand,...boneyard,...chain].map(keyOf));if(n!==28||ks.size!==28)stats.bad.push(tag+' conservation '+n+'/'+ks.size);
   for(let i=0;i+1<chain.length;i++)if(chain[i].b!==chain[i+1].a)stats.bad.push(tag+' link');if(chain.length&&(chain[0].a!==leftEnd||chain[chain.length-1].b!==rightEnd))stats.bad.push(tag+' ends')};
- for(let g=0;g<300;g++){const ps=playerScore,as=aiScore;startGame();stats.games++;let guard=0;
+ for(let g=0;g<300;g++){const ps=playerScore,as=aiScore;startGame();stats.games++;let guard=0;const hd=(()=>{for(let d=6;d>=0;d--)if([...playerHand,...aiHand].some(t=>t.a===d&&t.b===d))return d+'-'+d;return null})();let opened=false;stats.noDouble=(stats.noDouble||0)+(hd?0:1);
   while(gameActive&&guard++<300){
    if(isPlayerTurn){const pl=playerHand.filter(canPlay);
     if(!pl.length){if(boneyard.length){const n0=playerHand.length;document.getElementById('drawBtn').click();stats.draws++;if(playerHand.length!==n0+1)stats.bad.push('draw');}
@@ -36,23 +36,23 @@ const sim=await p.evaluate(()=>{
       const t=pl[Math.floor(Math.random()*pl.length)],k=keyOf(t);const sides=canPlayAnySide(t);
       handTap(k);if(selectedKey){stats.bothSides++;playSide(Math.random()<.5?'left':'right')}}
    }else aiTurn();
-   check('g'+g);
+   check('g'+g);if(!opened&&chain.length){opened=true;if(hd&&keyOf(chain[0])!==hd)stats.bad.push('opening not highest double '+keyOf(chain[0])+' vs '+hd)}
   }
   if(gameActive)stats.bad.push('game did not finish');
   const o=overInfo;if(!o){stats.bad.push('no overInfo');continue}
   if(o.kind==='win'){o.winner==='player'?stats.wins++:stats.ai++;const loser=o.winner==='player'?aiHand:playerHand;if(o.points!==handSum(loser))stats.bad.push('win points');if((o.winner==='player'?playerScore-ps:aiScore-as)!==o.points)stats.bad.push('score add');if((o.winner==='player'?playerHand:aiHand).length)stats.bad.push('winner has tiles');}
   else{stats.tranque++;const pS=handSum(playerHand),aS=handSum(aiHand);if(o.winner==='tie'){stats.ties++;if(pS!==aS||playerScore!==ps||aiScore!==as)stats.bad.push('tie scoring')}else if(o.winner==='player'){if(!(pS<aS)||playerScore-ps!==aS)stats.bad.push('tranque p')}else{if(!(aS<pS)||aiScore-as!==pS)stats.bad.push('tranque a')}
    if(boneyard.length)stats.bad.push('tranque with boneyard');if(playerHand.some(canPlay)||aiHand.some(canPlay))stats.bad.push('tranque with a move')}
-  if(o.special==='capicu'||o.special==='both')stats.capicu++;if(o.special==='chuchazo'||o.special==='both')stats.chuchazo++;
+  if(o.special==='capicu')stats.capicu++;if(o.special==='chuchazo')stats.chuchazo++;if(o.special&&!['capicu','chuchazo'].includes(o.special))stats.bad.push('special '+o.special);
  }
  return stats});
 ok(sim.bad.length===0,'300 full games: conservation, chain links, ends, scoring, tranque all valid '+JSON.stringify(sim.bad.slice(0,4)));
-ok(sim.wins>0&&sim.ai>0&&sim.draws>0&&sim.bothSides>0,'games covered wins, Bori wins, draws and both-end plays '+JSON.stringify({w:sim.wins,a:sim.ai,t:sim.tranque,ties:sim.ties,d:sim.draws,p:sim.passes,both:sim.bothSides,cap:sim.capicu,ch:sim.chuchazo}));
+ok(sim.wins>0&&sim.ai>0&&sim.draws>0&&sim.bothSides>0,'games covered wins, Bori wins, draws and both-end plays '+JSON.stringify({w:sim.wins,a:sim.ai,t:sim.tranque,ties:sim.ties,d:sim.draws,p:sim.passes,both:sim.bothSides,noDouble:sim.noDouble,cap:sim.capicu,ch:sim.chuchazo}));
 console.log('sim',JSON.stringify({wins:sim.wins,ai:sim.ai,tranque:sim.tranque,ties:sim.ties,draws:sim.draws,passes:sim.passes,both:sim.bothSides,capicu:sim.capicu,chuchazo:sim.chuchazo}));
 await p.reload();await p.waitForTimeout(150);
 // ---- forced scenarios
 const setup=async(state)=>p.evaluate(s=>{roundId++;aiToken++;document.getElementById('welcomeScreen').style.display='none';document.getElementById('gameOverOverlay').classList.remove('show');
- Object.assign(window,{});playerHand=s.p;aiHand=s.a;chain=s.c;boneyard=s.b;leftEnd=s.c.length?s.c[0].a:-1;rightEnd=s.c.length?s.c[s.c.length-1].b:-1;isPlayerTurn=s.turn!=='ai';gameActive=true;consecutivePasses=s.passes||0;selectedKey=null;lastMove=null;overInfo=null;overPending=false;noteText='';boriText='';render()},state);
+ openingKey=null;playerHand=s.p;aiHand=s.a;chain=s.c;boneyard=s.b;leftEnd=s.c.length?s.c[0].a:-1;rightEnd=s.c.length?s.c[s.c.length-1].b:-1;isPlayerTurn=s.turn!=='ai';gameActive=true;consecutivePasses=s.passes||0;selectedKey=null;lastMove=null;overInfo=null;overPending=false;noteText='';boriText='';render()},state);
 const all=[];for(let a=0;a<=6;a++)for(let c=a;c<=6;c++)all.push({a,b:c});
 const rest=(used)=>all.filter(t=>!used.some(u=>Math.min(u.a,u.b)===t.a&&Math.max(u.a,u.b)===t.b));
 // both-end tile: ends 2 and 5, player holds 2-5
@@ -84,12 +84,35 @@ st=await p.evaluate(()=>({active:gameActive,o:overInfo,ps:playerScore,as:aiScore
 ok(!st.active&&st.o.kind==='tranque'&&st.o.winner==='player'&&st.o.points===11,'tranque: lower total wins the other total (1 vs 11)');
 await p.waitForTimeout(1700);ok(await p.evaluate(()=>document.getElementById('gameOverOverlay').classList.contains('show')&&/Tranque|Blocked/.test(document.getElementById('goTitle').textContent)),'tranque conclusion shown');
 await p.reload();await p.waitForTimeout(150);
-// capicú + chuchazo visible
-P=[{a:4,b:4}];A=[{a:6,b:6},{a:0,b:1}];C=[{a:4,b:3},{a:3,b:4}];await setup({p:P,a:A,c:C,b:[]});
-await p.evaluate(()=>{scheduleAI=()=>{}});await p.click('.domino[data-key="4-4"]');await p.waitForTimeout(1700);
+// opening with the highest double
+P=[{a:6,b:6},{a:1,b:2},{a:3,b:4}];A=[{a:5,b:5},{a:0,b:1}];await setup({p:P,a:A,c:[],b:rest([...P,...A])});
+await p.evaluate(()=>{openingKey='6-6';render()});
+st=await p.evaluate(()=>({pl:[...document.querySelectorAll('.domino.playable')].map(e=>e.dataset.key),guide:document.getElementById('guide').textContent}));
+ok(st.pl.join()==='6-6'&&/6-6/.test(st.guide),'opening: only the highest double is playable, and the guide says so');
+await p.click('.domino[data-key="1-2"]');ok(await p.evaluate(()=>chain.length===0&&/doble|double/.test(document.getElementById('note').textContent)),'other tiles cannot open (explained)');
+await p.click('.domino[data-key="6-6"]');ok(await p.evaluate(()=>chain.length===1&&keyOf(chain[0])==='6-6'),'opens with 6-6');
+const bo=await p.evaluate(()=>{scheduleAI=()=>{};roundId++;playerHand=[{a:1,b:2}];aiHand=[{a:3,b:3},{a:5,b:6},{a:4,b:4}];chain=[];leftEnd=-1;rightEnd=-1;openingKey='4-4';isPlayerTurn=false;gameActive=true;aiTurn();return keyOf(chain[0])});
+ok(bo==='4-4','Bori opens with its highest double too');
+// Capicú / Chuchazo definitions
+const sp=await p.evaluate(()=>{const res={};const run=(name,hand,c)=>{scheduleAI=()=>{};later=()=>{};roundId++;playerHand=hand;aiHand=[{a:6,b:6}];chain=c;leftEnd=c[0].a;rightEnd=c[c.length-1].b;boneyard=[];openingKey=null;gameActive=true;isPlayerTurn=true;render();const k=keyOf(hand[0]);handTap(k);if(selectedKey)playSide('right');res[name]=overInfo&&overInfo.special};
+ run('capicu',[{a:3,b:5}],[{a:3,b:1},{a:1,b:5}]);run('chuchazo',[{a:0,b:0}],[{a:0,b:4},{a:4,b:2}]);run('doubleBothEnds',[{a:4,b:4}],[{a:4,b:3},{a:3,b:4}]);run('sameEnds',[{a:5,b:2}],[{a:5,b:1},{a:1,b:5}]);run('plain',[{a:2,b:6}],[{a:2,b:3},{a:3,b:4}]);return res});
+ok(sp.capicu==='capicu','Capicú: last non-double tile matching both different ends');
+ok(sp.chuchazo==='chuchazo','Chuchazo: going out with the double blank');
+ok(sp.doubleBothEnds===''&&sp.sameEnds===''&&sp.plain==='','no Capicú for a double, for equal ends, or for an ordinary finish; no "both" case');
+await p.reload();await p.waitForTimeout(150);
+P=[{a:3,b:5}];A=[{a:6,b:6},{a:0,b:1}];C=[{a:3,b:1},{a:1,b:5}];await setup({p:P,a:A,c:C,b:[]});
+await p.evaluate(()=>{scheduleAI=()=>{};openingKey=null});await p.click('.domino[data-key="3-5"]');if(await p.evaluate(()=>!!selectedKey))await p.click('#choiceB');await p.waitForTimeout(1700);
 st=await p.evaluate(()=>({sp:document.getElementById('goSpecial').textContent,show:document.getElementById('goSpecial').classList.contains('show'),score:playerScore}));
-ok(st.show&&/Capicú/.test(st.sp)&&/Chuchazo/.test(st.sp),'Capicú + Chuchazo shown in the conclusion ('+st.sp+')');
+ok(st.show&&/Capicú/.test(st.sp)&&!/Chuchazo/.test(st.sp),'Capicú shown in the conclusion ('+st.sp+')');
 ok(st.score===13,'winner scores loser pips (13)');
+// Bori's message is never shown as current after the player moves
+P=[{a:3,b:4},{a:1,b:1}];A=[{a:4,b:6},{a:5,b:5}];C=[{a:2,b:3}];await setup({p:P,a:A,c:C,b:rest([...P,...A,...C])});
+await p.evaluate(()=>{scheduleAI=()=>{};boriText=L().b_play('2-3','B',0);lastMove={by:'ai',tile:{a:2,b:3},side:'right'};render()});
+await p.click('.domino[data-key="3-4"]');
+st=await p.evaluate(()=>({bori:document.getElementById('boriMsg').textContent,last:document.getElementById('lastMove').textContent,tag:document.querySelector('.lasttag').textContent}));
+ok(st.bori===''&&/Tú/.test(st.last)&&/Tú/.test(st.tag),'after your move: Bori line cleared, last move and tag show you');
+await p.evaluate(()=>aiTurn());st=await p.evaluate(()=>({bori:document.getElementById('boriMsg').textContent,last:document.getElementById('lastMove').textContent,tag:document.querySelector('.lasttag').textContent}));
+ok(/Bori/.test(st.bori)&&/Bori/.test(st.last)&&/Bori/.test(st.tag),'after Bori moves: all three indicators show Bori');
 // Bori fairness: same decision regardless of the player's hidden tiles
 const fair=await p.evaluate(()=>{scheduleAI=()=>{};const res=[];for(const ph of [[{a:0,b:0}],[{a:6,b:5},{a:1,b:3}],[{a:2,b:2},{a:4,b:5},{a:0,b:6}]]){roundId++;playerHand=ph.map(x=>({...x}));aiHand=[{a:1,b:4},{a:4,b:4},{a:3,b:6}];chain=[{a:4,b:3}];leftEnd=4;rightEnd=3;boneyard=[];isPlayerTurn=false;gameActive=true;aiTurn();res.push(JSON.stringify(chain))}return new Set(res).size});
 ok(fair===1,'Bori makes the same move whatever the player holds (no hidden knowledge)');
@@ -159,5 +182,5 @@ for(const [n,w,h,d] of [['phone',390,844,2],['phone-small',360,740,2],['tablet',
  await q.screenshot({path:OUT+'/after-choice-phone.png'});await c.close()}
 // welcome + game over pictures
 {const c=await mk(390,844,2,'es');const q=await c.newPage();await q.goto(base+'/recreation-domino.html');await q.waitForTimeout(150);await q.screenshot({path:OUT+'/after-welcome-phone.png'});
- await q.click('#startBtn');await q.evaluate(()=>{scheduleAI=()=>{};roundId++;playerHand=[{a:4,b:4}];aiHand=[{a:6,b:5},{a:0,b:2}];chain=[{a:4,b:3},{a:3,b:4}];leftEnd=4;rightEnd=4;boneyard=[];gameActive=true;isPlayerTurn=true;render();handTap('4-4')});await q.waitForTimeout(1800);await q.screenshot({path:OUT+'/after-gameover-phone.png'});await c.close()}
+ await q.click('#startBtn');await q.evaluate(()=>{scheduleAI=()=>{};roundId++;openingKey=null;playerHand=[{a:3,b:5}];aiHand=[{a:6,b:5},{a:0,b:2}];chain=[{a:3,b:1},{a:1,b:5}];leftEnd=3;rightEnd=5;boneyard=[];gameActive=true;isPlayerTurn=true;render();handTap('3-5');if(selectedKey)playSide('right')});await q.waitForTimeout(1800);await q.screenshot({path:OUT+'/after-gameover-phone.png'});await c.close()}
 console.log(`PASS ${pass} FAIL ${fail}`);process.exitCode=fail?1:0;await b.close();srv.close()});
