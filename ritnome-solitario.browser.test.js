@@ -14,21 +14,37 @@ const a=await p.evaluate(()=>{const d=createDeck();const ids=new Set(d.map(id));
 ok(a.n===52&&a.u===52,'52 unique cards');ok(a.tab==='1,2,3,4,5,6,7'&&a.stock===24&&a.ups&&a.all===52&&a.stockDown,'deal: 1..7 columns, top card face up, 24 face-down in the deck');
 ok(await p.evaluate(()=>GROUP.palma==='A'&&GROUP.costa==='A'&&GROUP.ritmo==='B'&&GROUP.cocina==='B'&&SUITS.map(s=>s.name).join()==='Palma,Ritmo,Cocina,Costa'),'four Puerto Rican suits and A/B groups kept');
 // ---- simulated games with invariant checks + exact undo
-const sim=await p.evaluate(()=>{const st={games:0,wins:0,actions:0,bad:[],undoChecks:0,recycles:0,reveals:0,seqMoves:0};
+const sim=await p.evaluate(()=>{let seed=20261128;Math.random=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};const trail=[];const st={games:0,wins:0,actions:0,bad:[],undoChecks:0,recycles:0,reveals:0,seqMoves:0,ftMoves:0,ftHints:0,stuck:0,falseStuck:0,loops:0};
  const inv=tag=>{const cards=[...S.stock,...S.waste,...S.found.flat(),...S.cols.flat()];if(cards.length!==52||new Set(cards.map(id)).size!==52)st.bad.push(tag+' conservation');
   S.found.forEach((f,i)=>f.forEach((c,k)=>{if(c.s!==SUITS[i].id||c.r!==k+1)st.bad.push(tag+' foundation order')}));
   S.cols.forEach(col=>{const fu=col.findIndex(x=>x.up);if(col.length&&!col[col.length-1].up)st.bad.push(tag+' top face-down');if(fu>=0)for(let k=fu+1;k<col.length;k++)if(!col[k].up||GROUP[col[k].s]===GROUP[col[k-1].s]||col[k].r!==col[k-1].r-1)st.bad.push(tag+' sequence')});
   if(S.stock.some(c=>c.up)||S.waste.some(c=>!c.up))st.bad.push(tag+' stock/waste faces')};
- for(let g=0;g<120;g++){S=deal();undoStack=[];winShown=false;st.games++;let guard=0,idle=0;
-  while(!S.won&&guard++<1500&&idle<60){const before=snap();const h=findHint();let acted=false;
-   if(h&&h.src){const cs=cardsOf(h.src);if(cs.length>1)st.seqMoves++;const rev=h.src.t==='col'&&h.src.i>0&&!S.cols[h.src.c][h.src.i-1].up;acted=move(h.src,h.dst);if(rev)st.reveals++;idle=0}
-   else if(h&&(h.draw||h.recycle)||S.stock.length||S.waste.length){if(!S.stock.length)st.recycles++;drawCard();acted=true;idle++}
-   if(!acted)break;st.actions++;inv('g'+g);
-   if(Math.random()<.08&&!S.won){const after=snap();undo();if(snap()!==before)st.bad.push('undo not exact');st.undoChecks++;S=JSON.parse(after);undoStack.push(before)}}
+ const progress=()=>S.found.reduce((n,f)=>n+f.length,0)*100-S.cols.flat().filter(c=>!c.up).length;
+ // bounded search used only to audit a "no useful moves" notice: any reachable progress within 3 actions (deck cards count as reachable)
+ const canProgress=(depth)=>{const keep=snap(),base=progress();
+  const acts=()=>{const out=[],srcs=[];if(S.waste.length)srcs.push({t:'waste'});for(let f=0;f<4;f++)if(S.found[f].length)srcs.push({t:'found',f});for(let c=0;c<7;c++)for(let i=firstUp(c);i<S.cols[c].length;i++)if(validRun(c,i))srcs.push({t:'col',c,i});
+   for(const s of srcs)for(const tg of targetsOf(s))out.push({s,tg});S.stock.forEach((c,k)=>out.push({deck:k}));return out};
+  const apply=a=>{if(a.deck!==undefined){const c=S.stock.splice(a.deck,1)[0];c.up=true;S.waste.push(c);return}const cs=cardsOf(a.s);if(a.s.t==='waste')S.waste.pop();else if(a.s.t==='found')S.found[a.s.f].pop();else S.cols[a.s.c].splice(a.s.i);if(a.tg.t==='found')S.found[a.tg.f].push(cs[0]);else S.cols[a.tg.c].push(...cs);if(a.s.t==='col'){const col=S.cols[a.s.c];if(col.length&&!col[col.length-1].up)col[col.length-1].up=true}};
+  const dfs=d=>{if(progress()>base)return true;if(!d)return false;const save=snap();for(const a of acts()){apply(a);const r=dfs(d-1);S=JSON.parse(save);if(r)return true}return false};
+  const r=dfs(depth);S=JSON.parse(keep);return r};
+ for(let g=0;g<120;g++){S=deal();undoStack=[];winShown=false;st.games++;let guard=0,seen=new Set(),lastProg=progress();
+  while(!S.won&&guard++<2500){const before=snap();
+   // occasionally take a legal foundation card back down (then sometimes undo it)
+   if(Math.random()<.04){for(let f=0;f<4;f++){const tg=targetsOf({t:'found',f})[0];if(tg){move({t:'found',f},tg);st.ftMoves++;inv('ft');if(Math.random()<.5){undo();if(snap()!==before)st.bad.push('undo F->T not exact');st.undoChecks++}break}}}
+   const b2=snap();const h=findHint();
+   if(!h){if(!hasUsefulMove()){st.stuck++;if(canProgress(3)){st.falseStuck++;st.falseCase=snap()}}break}
+   if(h.src&&h.src.t==='found')st.ftHints++;trail.push(h.src?h.src.t+':'+id(cardsOf(h.src)[0])+'>'+h.dst.t+(h.dst.c??h.dst.f):(h.draw?'draw':'recycle'));if(trail.length>14)trail.shift();
+   if(h.src){const cs=cardsOf(h.src);if(cs.length>1)st.seqMoves++;const rev=h.src.t==='col'&&h.src.i>0&&!S.cols[h.src.c][h.src.i-1].up;if(!move(h.src,h.dst))st.bad.push('hint move illegal');if(rev)st.reveals++}
+   else{if(!S.stock.length)st.recycles++;drawCard()}
+   st.actions++;inv('g'+g);
+   const pr=progress();if(pr!==lastProg){lastProg=pr;seen=new Set()}const key=snap().replace(/"moves":\d+,/,'').replace(/"last":[^}]*}|"last":null/,'');if(seen.has(key)){st.loops++;st.loopTrail=trail.join(' | ');break}seen.add(key);
+   if(Math.random()<.06&&!S.won){const after=snap();undo();if(snap()!==b2)st.bad.push('undo not exact');st.undoChecks++;S=JSON.parse(after);undoStack.push(b2)}}
   if(S.won){st.wins++;if(!document.getElementById('winOverlay').classList.contains('show'))st.bad.push('win overlay');document.getElementById('winOverlay').classList.remove('show')}}
  return st});
 ok(sim.bad.length===0,'simulated games: conservation, foundation order, sequences, faces, exact undo '+JSON.stringify(sim.bad.slice(0,3)));
-ok(sim.wins>0&&sim.recycles>0&&sim.reveals>0&&sim.seqMoves>0&&sim.undoChecks>20,'covered wins, deck recycling, automatic reveals, sequence moves, undo '+JSON.stringify(sim));
+ok(sim.wins>0&&sim.recycles>0&&sim.reveals>0&&sim.seqMoves>0&&sim.undoChecks>20&&sim.ftMoves>0,'covered wins, deck recycling, reveals, sequence moves, foundation-to-column moves, undo '+JSON.stringify(sim));
+ok(sim.loops===0,'following hints never repeats a position without progress (no endless guidance)');
+ok(sim.falseStuck===0,'every "no useful moves" notice confirmed by a search ('+sim.stuck+' notices)');
 console.log('sim',JSON.stringify(sim));
 await p.reload();await p.waitForTimeout(120);
 // ---- forced positions
@@ -58,6 +74,22 @@ await p.click('#undoBtn');ok(await p.evaluate(()=>S.cols[0].map(x=>id(x)+(x.up?'
 // king to empty column
 await p.click('.card[data-c="4"][data-i="0"]',{position:{x:12,y:8}});ok(await p.evaluate(()=>[...document.querySelectorAll('.dest')].some(e=>e.dataset.empty==='3')),'king: empty column marked');
 await p.click('[data-empty="3"]');ok(await p.evaluate(()=>S.cols[3].length===1&&S.cols[4].length===0),'king moved to empty column');
+// foundation to column: select the top foundation card, legal columns marked, move, undo, hint back-down rule
+await p.evaluate(()=>{const mk=(s,r,up=true)=>({s,r,up});const all=createDeck();const found=[[mk('palma',1),mk('palma',2),mk('palma',3),mk('palma',4)],[],[],[]];const cols=[[mk('ritmo',5)],[],[],[],[],[],[]];
+ const used=['palma1','palma2','palma3','palma4','ritmo5','cocina3'];const rest=all.filter(c=>!used.includes(id(c)));rest.forEach(c=>c.up=false);
+ S={stock:rest,waste:[mk('cocina',3)],found,cols,moves:3,won:false,last:null};
+ undoStack=[];selected=null;render()});
+await p.click('[data-found="0"]');st=await p.evaluate(()=>({sel:selected&&selected.t,dest:[...document.querySelectorAll('.dest')].map(e=>e.dataset.c)}));
+ok(st.sel==='found'&&st.dest.includes('0'),'foundation card selectable; legal column marked');
+const ftBefore=await p.evaluate(()=>snap());
+await p.click('.card[data-c="0"][data-i="0"]',{position:{x:12,y:8}});
+ok(await p.evaluate(()=>S.found[0].length===3&&S.cols[0].map(id).join()==='ritmo5,palma4'),'foundation-to-column move (4 Palma onto 5 Ritmo)');
+const hAfter=await p.evaluate(()=>{const h=findHint();return h&&h.src?{t:h.src.t,card:id(cardsOf(h.src)[0]),dst:h.dst.t}:h});
+ok(!(hAfter&&hAfter.card==='palma4'&&hAfter.dst==='found'),'hint never suggests sending that card straight back ('+JSON.stringify(hAfter)+')');
+ok(hAfter&&hAfter.card==='cocina3'&&hAfter.dst==='col','hint suggests the move it enabled (3 Cocina onto 4 Palma) '+JSON.stringify(hAfter));
+await p.click('#undoBtn');ok(await p.evaluate(b=>snap()===b,ftBefore),'undo restores the foundation card exactly');
+const ftHint=await p.evaluate(()=>{const h=findHint();return h&&h.src&&h.src.t});ok(ftHint==='found','hint offers taking a foundation card down when it lets another card in');
+await p.reload();await p.waitForTimeout(120);ok(await p.evaluate(b=>snap()===b,ftBefore),'reload restores the position after foundation moves');
 // draw, recycle, undo of both
 await setPos({stock:[['palma',5],['palma',6]],waste:[],found:[[],[],[],[]],cols:[[['ritmo',13]],[],[],[],[],[],[]].map((c,i)=>i===0?c:[])});
 await p.evaluate(()=>{const rest=createDeck().filter(c=>!['palma5','palma6','ritmo13'].includes(id(c)));rest.forEach((c,i)=>{c.up=true;S.cols[1+(i%6)].push(c)});render()});
