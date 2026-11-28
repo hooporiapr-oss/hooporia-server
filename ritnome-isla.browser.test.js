@@ -152,7 +152,7 @@ ok(await pe.evaluate(()=>localStorage.getItem('ritnome-bpm-lang')==='es'&&/Pista
 
 // ---- gallery: real artwork, descriptions, full-screen viewer, merchandise-ready structure
 const pg=await open(await mk(390,844,'es',true));
-const art=await pg.evaluate(async()=>{const bad=[];for(const s of SCENES){const c=await loadSource(s);if(c.kind!=='image'||c.width!==900)bad.push(s.id);const a=artworkOf(s.id);if(!a||a.description.es.length<60||a.description.en.length<60||!a.location.es||!a.location.en)bad.push(s.id+' text')}return{bad,prov:ART_PROVISIONAL.slice().sort().join(),merch:MERCH.enabled,pm:ARTWORKS.filter(a=>a.merch.printMaster!==null).length}});
+const art=await pg.evaluate(async()=>{const bad=[];for(const s of SCENES){const c=await loadSource(s);if(c.kind!=='image'||c.width!==900)bad.push(s.id);const a=artworkOf(s.id);if(!a||a.description.es.length<60||a.description.en.length<60||!a.location.es||!a.location.en)bad.push(s.id+' text')}return{bad,prov:ART_PROVISIONAL.slice().sort().join(),merch:MERCH.enabled,pm:ARTWORKS.filter(a=>a.merch.status!=='not-available').length}});
 ok(art.bad.length===0,'all 22 scenes use their real WebP artwork and have bilingual descriptions '+art.bad.join());
 ok(art.prov==='balcon-cafe,chinchorro,lechonera,piragua,plaza-mercado','five provisional artworks are tracked');
 ok(art.merch===false&&art.pm===0,'merchandise is architected but disabled (no print masters, no purchases)');
@@ -180,7 +180,7 @@ const rec=await pg.evaluate(()=>{const ids=ARTWORKS.map(a=>a.collectionId),prods
  ARTWORKS.forEach((a,i)=>{if(!/^ISLA-\d{3}$/.test(a.collectionId))bad.push(a.sceneId+' collectionId');if(!/^PRD-ISLA-\d{3}$/.test(a.productId)||a.productId.slice(4)!==a.collectionId)bad.push(a.sceneId+' productId');
   if(!a.title.es||!a.title.en||a.description.es.length<60||a.description.en.length<60||!a.location.es||!a.location.en)bad.push(a.sceneId+' text');
   if(!CATEGORIES.some(c=>c.id===a.category))bad.push(a.sceneId+' category');if(a.image!=='isla/'+a.sceneId+'.webp')bad.push(a.sceneId+' image');
-  if(a.merch.status!=='not-available'||a.merch.printMaster!==null)bad.push(a.sceneId+' merch');if(!['final','provisional'].includes(a.imageStatus))bad.push(a.sceneId+' imageStatus');
+  if(a.merch.status!=='not-available'||Object.keys(a.merch).join()!=='status')bad.push(a.sceneId+' merch');if(!['final','provisional'].includes(a.imageStatus))bad.push(a.sceneId+' imageStatus');
   if(ART[a.sceneId]!==a.image)bad.push(a.sceneId+' ART');});
  return{n:ARTWORKS.length,uid:new Set(ids).size,uprod:new Set(prods).size,first:ids[0],last:ids[21],prov:ARTWORKS.filter(a=>a.imageStatus==='provisional').map(a=>a.sceneId).sort().join(),bad,exp:[...document.querySelectorAll('#gview button')].map(b=>b.id)}});
 ok(rec.n===22&&rec.uid===22&&rec.uprod===22&&rec.first==='ISLA-001'&&rec.last==='ISLA-022','22 artwork records with unique permanent collection and product IDs');
@@ -191,13 +191,13 @@ ok(!/stripe|checkout\.|price_|cart|carrito|add to bag|comprar ahora|buy now/i.te
 const ms=src.indexOf('function renderMerch'),me=src.indexOf('return false}',ms)+12;
 ok(!/INSTITUCIONAL|completionModal|doneMap|sessionStorage|localStorage/.test(src.slice(ms,me+1)),'merchandise code is independent of institutional reporting, progress and storage');
 ok(/window\.INSTITUCIONAL=\{done:\{id:'completionModal'/.test(src)&&!/MERCH|ARTWORKS|COLLECTION/.test(src.slice(src.indexOf('window.INSTITUCIONAL'))),'institutional hook untouched and unaware of merchandise');
-await pg.evaluate(()=>{MERCH.showComingSoon=true});await pg.locator('.scene-card').first().click();
-ok(await pg.evaluate(()=>{const m=document.getElementById('gvMerch');return !m.hidden&&/Collect|Coleccionar/.test(m.textContent)&&m.dataset.collection==='ISLA-014'&&m.dataset.product==='PRD-ISLA-014'&&!m.querySelector('button,a')}),'optional "coming soon" label can be switched on, with no button or link, and carries the record IDs');
+await pg.evaluate(()=>{closeGallery();MERCH.showComingSoon=true});await pg.locator('.scene-card').first().click();
+ok(await pg.evaluate(()=>{const m=document.getElementById('gvMerch');return !m.hidden&&/Collect|Coleccionar/.test(m.textContent)&&m.dataset.collection===artworkOf(gvScene.id).collectionId&&m.dataset.product===artworkOf(gvScene.id).productId&&m.dataset.editions==='physical-puzzle art-print postcard'&&!m.querySelector('button,a')}),'optional "coming soon" label can be switched on, with no button or link, and carries the record IDs');
 await pg.evaluate(()=>{MERCH.showComingSoon=false;closeGallery()});
 
 // ---- independence: the collection data stands alone; the gallery works with no institutional script at all
 const vm=require('vm');const csrc=require('fs').readFileSync(BPM+'/isla/collection.js','utf8');const sandbox={window:{}};vm.createContext(sandbox);vm.runInContext(csrc,sandbox);const col=sandbox.window.ISLA_COLLECTION;
-ok(col&&col.artworks.length===22&&col.merch.enabled===false,'collection.js loads on its own in plain JavaScript (no browser, no game) with 22 records and merchandise off');
+ok(col&&col.artworks.length===22&&col.categories.length===4,'collection.js loads on its own in plain JavaScript (no browser, no game) with 22 records and 4 categories');
 ok(!/institucional|INSTITUCIONAL|completion|stripe|price|\$/i.test(csrc.replace(/\/\/[^\n]*/g,'')),'collection.js contains no institutional, reporting, price or Stripe content');
 ok(col.artworks.every(a=>Object.keys(a).sort().join()==='category,collectionId,description,image,imageStatus,location,merch,productId,prompt,sceneId,title'),'every record has exactly the agreed fields');
 ok(require('fs').existsSync(BPM+'/isla/'+'el-morro.webp')&&col.artworks.every(a=>require('fs').existsSync(BPM+'/'+a.image)),'every record points at an existing image file');
@@ -206,6 +206,36 @@ ok(require('fs').existsSync(BPM+'/isla/'+'el-morro.webp')&&col.artworks.every(a=
  await q.evaluate(()=>{for(const i of S.order){tapPiece(i);tapSlot(i)}});
  ok(await q.evaluate(()=>S.done&&document.getElementById('completionModal').classList.contains('active')&&typeof window.INSTITUCIONAL==='object'),'with no institutional script loaded, the gallery and puzzles still work completely (public use, no subscription)');
  ok(q.errs.length===0,'no errors without the institutional script '+q.errs.join());await c.close()}
+
+// ---- merchandise editions: separate file, several per artwork, each with its own permanent IDs and status
+const esrc=require('fs').readFileSync(BPM+'/isla/editions.js','utf8');const esb={window:{}};vm.createContext(esb);vm.runInContext(esrc,esb);const EDS=esb.window.ISLA_EDITIONS;
+const byArt={};EDS.editions.forEach(e=>{(byArt[e.collectionId]=byArt[e.collectionId]||[]).push(e)});
+ok(EDS.enabled===false&&EDS.editions.length===66&&col.artworks.every(a=>(byArt[a.collectionId]||[]).length===3),'editions.js: merchandise off, 3 editions (physical puzzle, art print, postcard) for each of the 22 artworks');
+ok(new Set(EDS.editions.map(e=>e.editionId)).size===66&&new Set(EDS.editions.map(e=>e.productId)).size===66&&EDS.editions.every(e=>/^ISLA-\d{3}-(PUZ|PRT|PCD)$/.test(e.editionId)&&/^PRD-ISLA-\d{3}-(PUZ|PRT|PCD)$/.test(e.productId)&&e.productId==='PRD-'+e.editionId),'every edition has its own unique permanent edition ID and product ID');
+ok(EDS.editions.every(e=>e.status==='not-available'&&e.printMaster===null&&EDS.editionTypes[e.type]&&EDS.editionTypes[e.type].es&&EDS.editionTypes[e.type].en),'every edition is not available, has no print master, and uses a bilingual edition type');
+ok(!/institucional|INSTITUCIONAL|completion|stripe|price|\$|cart/i.test(esrc.replace(/\/\/[^\n]*/g,'')),'editions.js has no institutional, reporting, price, cart or Stripe content');
+ok(!/ISLA_EDITIONS|editions/.test(csrc.replace(/\/\/[^\n]*/g,'')),'artwork records do not contain edition data, so editions can grow without touching them');
+{const c=await mk(390,844,'es',true);
+ // add a second print size, a new edition type and one brand-new artwork, changing only data files
+ const extraCol=csrc.replace(/\n\]\};\s*$/,`,\n{"collectionId":"ISLA-023","sceneId":"prueba-nueva","title":{"es":"Obra de Prueba","en":"Test Artwork"},"description":{"es":"Una obra nueva añadida solo con su registro y su imagen, para comprobar que aparece en todas partes.","en":"A new artwork added with only its record and image, to check it appears everywhere."},"prompt":{"es":"¿Qué te gustaría ver en una obra nueva de la galería?","en":"What would you like to see in a new gallery artwork?"},"category":"nature","location":{"es":"Lugar de prueba","en":"Test place"},"image":"isla/prueba-nueva.webp","imageStatus":"final","productId":"PRD-ISLA-023","merch":{"status":"not-available"}}\n]};\n`);
+ const extraEd=esrc.replace(/\n\]\};\s*$/,`,\n{"editionId":"ISLA-001-PRT-L","collectionId":"ISLA-001","type":"art-print","productId":"PRD-ISLA-001-PRT-L","status":"coming-soon","printMaster":null}\n]};\n`);
+ await c.route(/isla\/collection\.js/,r=>r.fulfill({contentType:'application/javascript',body:extraCol}));await c.route(/isla\/editions\.js/,r=>r.fulfill({contentType:'application/javascript',body:extraEd}));
+ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEUlEQVR4nGP8z8Dwn4GBgQEAEAMBAcuGB/sAAAAASUVORK5CYII=','base64');
+ await c.route(/isla\/prueba-nueva\.webp/,r=>r.fulfill({contentType:'image/png',body:png}));
+ const q=await open(c);
+ const n1=await q.evaluate(()=>({cards:document.querySelectorAll('.scene-card').length,cnt:document.getElementById('galleryCount').textContent,scenes:SCENES.length}));
+ ok(n1.cards===23&&n1.scenes===23&&n1.cnt==='0/23','a new record + image appears in the gallery automatically (23 artworks, no code change)');
+ await q.locator('.cat-tab').nth(3).click();ok(await q.evaluate(()=>document.querySelectorAll('.scene-card').length===6&&!!document.querySelector('.scene-card[data-id="prueba-nueva"]')),'it appears under its category');
+ await q.locator('.scene-card[data-id="prueba-nueva"]').click();
+ ok(await q.evaluate(()=>document.getElementById('gvTitle').textContent==='Obra de Prueba'&&document.getElementById('gvLoc').textContent==='Lugar de prueba'&&document.getElementById('gvMerch').dataset.collection==='ISLA-023'&&document.getElementById('gvMerch').dataset.editions===''),'the viewer shows its bilingual text and an empty merchandise slot (no editions yet)');
+ const nv=await q.evaluate(async()=>{const bad=[];const sc=SCENES.find(s=>s.id==='prueba-nueva');for(const d of DIFFS){await startPuzzle(sc,{diff:d});if(S.P.length!==d||S.src.kind!=='image')bad.push(d+' build');for(const i of S.order){tapPiece(i);tapSlot(i)}await new Promise(r=>setTimeout(r,0));if(!S.done)bad.push(d+' not done')}return{bad,rep:window.__rep}});
+ ok(nv.bad.length===0&&nv.rep===4,'the new artwork plays at all four levels and reports each completion once '+nv.bad.join());
+ await q.evaluate(()=>{toGallery()});await q.locator('.cat-tab').first().click();await q.locator('.scene-card[data-id="el-morro"]').click();
+ ok(await q.evaluate(()=>document.getElementById('gvMerch').dataset.editions==='physical-puzzle art-print postcard art-print'),'adding an edition record (a second print size) shows up with no change to the artwork record or the engine');
+ ok(q.errs.length===0,'no errors with the added artwork and edition '+q.errs.join());await c.close()}
+{const c=await mk(390,844,'es',true);await c.route(/isla\/editions\.js/,r=>r.abort());const q=await open(c);
+ await q.locator('.scene-card[data-id="mundillo"]').click();await q.locator('#gvPlay').click();await q.waitForTimeout(400);await q.evaluate(()=>{for(const i of S.order){tapPiece(i);tapSlot(i)}});
+ ok(await q.evaluate(()=>S.done&&document.getElementById('completionModal').classList.contains('active')),'gallery and puzzles do not depend on the editions file');await c.close()}
 ok(pg.errs.length===0,'no page errors in the gallery tests '+pg.errs.join());
 for(const [w,h,label,touch] of [[390,844,'phone',1],[360,640,'small',1],[844,390,'land',1],[820,1180,'tablet',1],[1280,800,'desktop',0]]){
  const c=await mk(w,h,'es',touch);const q=await open(c);await q.locator('.scene-card[data-id="vejigantes"]').click();await q.waitForTimeout(500);
