@@ -6,11 +6,12 @@ const app=express();app.use(express.static(BPM));const srv=http.createServer(app
 let pass=0,fail=0;const ok=(c,m)=>{if(c)pass++;else{fail++;console.log('FAIL',m)}};
 srv.listen(0,'127.0.0.1',async()=>{const base='http://127.0.0.1:'+srv.address().port;const b=await chromium.launch();
 async function mk(w,h,ls,touch){const c=await b.newContext({viewport:{width:w,height:h},hasTouch:!!touch});await c.route(/fonts\./,r=>r.abort());if(ls)await c.addInitScript(l=>{try{if(!localStorage.getItem('__seeded')){localStorage.setItem('ritnome-bpm-lang',l);localStorage.setItem('__seeded','1')}}catch(e){}},ls);return c}
+async function go(p,id){await p.locator('.scene-card[data-id="'+id+'"]').click();await p.locator('#gvPlay').click();await p.waitForTimeout(350)}
 async function watch(p){await p.evaluate(()=>{window.__rep=0;let was=false;const m=document.getElementById('completionModal');new MutationObserver(()=>{const on=m.classList.contains('active');if(on&&!was)window.__rep++;was=on}).observe(m,{attributes:true,attributeFilter:['class']})})}
 async function open(c){const p=await c.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));p.on('dialog',d=>{p.errs.push('native dialog');d.dismiss()});await p.goto(base+'/recreation-isla.html');await p.waitForTimeout(250);await watch(p);return p}
 const ctx=await mk(390,844,'es',true);let p=await open(ctx);
 // ---- scenes & art
-const sc=await p.evaluate(()=>({n:SCENES.length,uniq:new Set(SCENES.map(s=>s.id)).size,meta:SCENES.every(s=>META[s.id]&&META[s.id].es&&META[s.id].en&&META[s.id].es.length>20),cats:SCENES.every(s=>CATEGORIES.some(c=>c.id===s.category)),hdr:document.getElementById('galleryCount').textContent}));
+const sc=await p.evaluate(()=>({n:SCENES.length,uniq:new Set(SCENES.map(s=>s.id)).size,meta:SCENES.every(s=>{const a=artworkOf(s.id);return a&&a.prompt.es.length>20&&a.prompt.en.length>20}),cats:SCENES.every(s=>CATEGORIES.some(c=>c.id===s.category)),hdr:document.getElementById('galleryCount').textContent}));
 ok(sc.n===22&&sc.uniq===22,'22 unique scenes kept');ok(sc.meta,'each scene has a Spanish and an English conversation prompt');ok(sc.cats,'categories valid');ok(sc.hdr==='0/22','gallery counter shows 0/22');
 const det=await p.evaluate(()=>SCENES.filter(s=>drawBuiltIn(s).toDataURL()!==drawBuiltIn(s).toDataURL()).map(s=>s.id));
 ok(det.length===0,'built-in art identical on every draw (no randomness) '+det.join());
@@ -22,6 +23,7 @@ const all=await p.evaluate(async()=>{const bad=[];let puzzles=0;
  for(const scene of SCENES)for(const d of DIFFS){
   await startPuzzle(scene,{diff:d});puzzles++;const tag=scene.id+'/'+d;
   if(!S||S.P.length!==d){bad.push(tag+' pieces');continue}
+  if(S.src.kind!=='image')bad.push(tag+' not the real artwork');
   if(document.querySelectorAll('#pieceTray .tray-piece').length!==d||document.querySelectorAll('#puzzleBoard .puzzle-slot').length!==d)bad.push(tag+' dom count');
   if(!same(px(document.getElementById('referenceCanvas')),scaled(S.src,360)))bad.push(tag+' reference differs from source');
   // pieces tile the source exactly
@@ -41,16 +43,16 @@ ok(all.puzzles===88,'88 puzzles (22 scenes x 4 levels) played to completion');ok
 ok(p.errs.length===0,'no page errors in full sweep '+p.errs.join());
 // ---- image assets (non-square image is centre-cropped; broken image falls back)
 const im=await p.evaluate(async()=>{const c=document.createElement('canvas');c.width=1200;c.height=800;const x=c.getContext('2d');const g=x.createLinearGradient(0,0,1200,800);g.addColorStop(0,'#f00');g.addColorStop(1,'#00f');x.fillStyle=g;x.fillRect(0,0,1200,800);x.fillStyle='#ff0';x.fillRect(500,300,200,200);
- ART['el-morro']=c.toDataURL('image/png');ART['san-cristobal']='data:image/png;base64,AAAA';clearArtCache();
+ window.__o={a:ART['el-morro'],b:ART['san-cristobal']};ART['el-morro']=c.toDataURL('image/png');ART['san-cristobal']='data:image/png;base64,AAAA';clearArtCache();
  await startPuzzle(SCENES[0],{diff:9});const k1=S.src.kind,w=S.src.width;const mid=S.src.getContext('2d').getImageData(450,450,1,1).data;
- await startPuzzle(SCENES[1],{diff:4});const k2=S.src.kind;delete ART['el-morro'];delete ART['san-cristobal'];clearArtCache();return{k1,k2,w,yellow:mid[0]>200&&mid[1]>200&&mid[2]<80}});
+ await startPuzzle(SCENES[1],{diff:4});const k2=S.src.kind;ART['el-morro']=window.__o.a;ART['san-cristobal']=window.__o.b;clearArtCache();return{k1,k2,w,yellow:mid[0]>200&&mid[1]>200&&mid[2]<80}});
 ok(im.k1==='image'&&im.w===900&&im.yellow,'image asset used, centre-cropped to a square');ok(im.k2==='built-in','broken image falls back to the built-in art');
 // ---- default difficulty and four levels
 await p.reload();await p.waitForTimeout(250);p=p;
 const dd=await p.evaluate(()=>({d:diff,btns:[...document.querySelectorAll('#diffSel .diff-btn')].map(b=>b.dataset.d).join(),act:document.querySelector('#diffSel .diff-btn.active').dataset.d}));
 ok(dd.d===9&&dd.act==='9'&&dd.btns==='4,9,16,25','4, 9, 16, 25 offered; 9 is the default');
 // ---- selection, wrong placement, cancel, hint, undo (real taps)
-await p.locator('.scene-card[data-id="el-morro"]').click();await p.waitForTimeout(300);
+await go(p,'el-morro');
 ok(await p.evaluate(()=>document.getElementById('undoBtn').disabled&&document.getElementById('cancelBtn').disabled),'Undo and Cancel disabled at the start');
 const idx=await p.evaluate(()=>S.order.slice(0,3));const [a,bb,cc]=idx;
 await p.locator(`.tray-piece[data-i="${a}"]`).click();
@@ -91,14 +93,14 @@ await p.keyboard.press('Escape');
 await p.locator('#backBtn').click();await p.locator('#cYes').click();
 ok(await p.evaluate(()=>document.getElementById('selectScreen').classList.contains('active')&&sessionStorage.getItem('ritnome-isla')===null&&S===null),'confirmed exit goes to the gallery and clears the saved puzzle');
 await p.reload();await p.waitForTimeout(250);ok(await p.evaluate(()=>document.getElementById('selectScreen').classList.contains('active')),'after leaving, reload shows the gallery');
-await p.locator('.scene-card[data-id="el-morro"]').click();await p.waitForTimeout(250);await p.locator('#backBtn').click();ok(await p.evaluate(()=>document.getElementById('selectScreen').classList.contains('active')&&!document.getElementById('confirm').classList.contains('show')),'back with nothing placed returns without asking');
+await go(p,'el-morro');await p.locator('#backBtn').click();ok(await p.evaluate(()=>document.getElementById('selectScreen').classList.contains('active')&&!document.getElementById('confirm').classList.contains('show')),'back with nothing placed returns without asking');
 ok(p.errs.filter(e=>e!=='native dialog').length===0&&!p.errs.includes('native dialog'),'no native dialogs or page errors '+p.errs.join());
 // corrupt storage ignored
 await p.evaluate(()=>sessionStorage.setItem('ritnome-isla','{"id":"el-morro","diff":9,"order":[0,0,1],"hist":[1]}'));await p.reload();await p.waitForTimeout(250);
 ok(await p.evaluate(()=>document.getElementById('selectScreen').classList.contains('active')&&sessionStorage.getItem('ritnome-isla')===null),'corrupt saved puzzle is ignored and cleared');
 // ---- completion through the UI: reporting once, celebration actions, achievements
 const p2=await open(await mk(390,844,'es',true));
-await p2.locator('.diff-btn[data-d="4"]').click();await p2.locator('.scene-card[data-id="chinchorro"]').click();await p2.waitForTimeout(250);
+await p2.locator('.diff-btn[data-d="4"]').click();await go(p2,'chinchorro');
 for(let k=0;k<4;k++){const i=await p2.evaluate(()=>S.order.find(x=>!S.P[x].placed));await p2.locator(`.tray-piece[data-i="${i}"]`).click();await p2.locator(`.puzzle-slot[data-i="${i}"]`).click()}
 const c1=await p2.evaluate(()=>({rep:window.__rep,on:document.getElementById('completionModal').classList.contains('active'),saved:sessionStorage.getItem('ritnome-isla'),undo:document.getElementById('undoBtn').disabled,talkHidden:document.getElementById('talkText').hidden,btns:[...document.querySelectorAll('#completionModal .modal-actions button')].map(b=>b.textContent).join('|'),flag:!!document.querySelector('#completionModal .flagbar'),emoji:document.querySelector('#completionModal .celeb').textContent,done:JSON.parse(localStorage.getItem('ritnome-isla-done'))}));
 ok(c1.rep===1&&c1.on&&c1.saved===null&&c1.undo,'completion: reported once, nothing left to restore, Undo off');
@@ -108,9 +110,9 @@ ok(c1.talkHidden&&c1.done['chinchorro-4']===true,'conversation prompt starts hid
 await p2.locator('#talkBtn').click();ok(await p2.evaluate(()=>!document.getElementById('talkText').hidden&&/chinchorro/i.test(document.getElementById('talkText').textContent)),'optional conversation prompt for the scene appears on request');
 await p2.evaluate(()=>{window.__a=1});
 await p2.locator('#mView').click();
-const v1=await p2.evaluate(()=>({modal:document.getElementById('completionModal').classList.contains('active'),viewer:document.getElementById('viewer').classList.contains('show'),rep:window.__rep,eq:(()=>{const a=document.getElementById('viewCanvas').getContext('2d').getImageData(0,0,900,900).data,b=S.src.getContext('2d').getImageData(0,0,900,900).data;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true})()}));
+const v1=await p2.evaluate(()=>({modal:document.getElementById('completionModal').classList.contains('active'),viewer:document.getElementById('gview').classList.contains('show'),rep:window.__rep,eq:(()=>{const a=document.getElementById('gvCanvas').getContext('2d').getImageData(0,0,900,900).data,b=S.src.getContext('2d').getImageData(0,0,900,900).data;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true})()}));
 ok(!v1.modal&&v1.viewer&&v1.rep===1&&v1.eq,'view completed artwork shows the same image without a second report');
-await p2.locator('#vActs button:has-text("Cerrar")').click();
+await p2.locator('#gvClose').click();
 await p2.reload();await p2.waitForTimeout(250);await watch(p2);
 ok(await p2.evaluate(()=>window.__rep===0&&document.getElementById('selectScreen').classList.contains('active')&&!document.getElementById('completionModal').classList.contains('active')),'reload after completion: no celebration, no duplicate report');
 // gallery progress by difficulty
@@ -120,9 +122,9 @@ await p2.locator('.diff-btn[data-d="4"]').click();
 const g4=await p2.evaluate(()=>({cnt:document.getElementById('galleryCount').textContent,badge:!!document.querySelector('.scene-card[data-id="chinchorro"] .completed-badge'),dots:document.querySelector('.scene-card[data-id="chinchorro"] .dots').textContent,text:document.getElementById('progressText').textContent}));
 ok(g4.cnt==='1/22'&&g4.badge&&g4.dots==='●○○○'&&/1 de 22/.test(g4.text),'achievement persisted per difficulty after reload: '+g4.cnt+' '+g4.dots);
 // view from gallery & play again from viewer
-await p2.locator('.scene-wrap:has(.scene-card[data-id="chinchorro"]) .view-art').click();
-ok(await p2.evaluate(()=>document.getElementById('viewer').classList.contains('show')&&window.__rep===0),'completed artwork can be reopened from the gallery without reporting');
-await p2.locator('#vActs button').first().click();await p2.waitForTimeout(300);
+await p2.locator('.scene-card[data-id="chinchorro"]').click();
+ok(await p2.evaluate(()=>document.getElementById('gview').classList.contains('show')&&!document.getElementById('gvDone').hidden&&window.__rep===0),'completed artwork can be reopened from the gallery without reporting');
+await p2.locator('#gvPlay').click();await p2.waitForTimeout(300);
 ok(await p2.evaluate(()=>S&&!S.done&&S.scene.id==='chinchorro'&&S.diff===4&&S.hist.length===0&&!document.getElementById('viewer').classList.contains('show')),'a completed scene can be played again (new shuffled puzzle)');
 await p2.evaluate(()=>{for(const i of S.order){tapPiece(i);tapSlot(i)}});
 ok(await p2.evaluate(()=>window.__rep===1),'second play reports its own completion once');
@@ -132,7 +134,7 @@ await p2.evaluate(()=>{for(const i of S.order){tapPiece(i);tapSlot(i)}});
 await p2.locator('#mGallery').click();ok(await p2.evaluate(()=>document.getElementById('selectScreen').classList.contains('active')&&!document.getElementById('completionModal').classList.contains('active')&&window.__rep===2),'return to gallery from celebration');
 await p2.evaluate(()=>{const s=S;});
 // reference viewer
-await p2.locator('.scene-card[data-id="el-morro"]').click();await p2.waitForTimeout(250);await p2.locator('#refBtn').click();
+await go(p2,'el-morro');await p2.locator('#refBtn').click();
 ok(await p2.evaluate(()=>document.getElementById('viewer').classList.contains('show')&&document.getElementById('vActs').children.length===1),'reference image opens large with a close button');
 await p2.locator('#vActs button').click();ok(await p2.evaluate(()=>!document.getElementById('viewer').classList.contains('show')&&S.hist.length===0),'closing the reference changes nothing');
 // ---- audio
@@ -142,13 +144,79 @@ await p2.locator('#sndBtn').click();ok(await p2.evaluate(()=>sound===true&&docum
 await p2.locator('#sndBtn').click();ok(await p2.evaluate(()=>sound===false),'sound toggle turns audio off');
 // ---- language
 const pe=await open(await mk(390,844,'en',true));
-ok(await pe.evaluate(()=>document.documentElement.lang==='en'&&/Boricua Gallery/.test(document.querySelector('.gallery-header h2').textContent)&&/Very easy/.test(document.querySelector('#diffSel .diff-btn').textContent)),'site-wide English preference followed');
-await pe.locator('.scene-card[data-id="balcon-cafe"]').click();await pe.waitForTimeout(250);
+ok(await pe.evaluate(()=>document.documentElement.lang==='en'&&/Boricua Art Gallery/.test(document.querySelector('.gallery-header h2').textContent)&&/Very easy/.test(document.querySelector('#diffSel .diff-btn').getAttribute('aria-label'))),'site-wide English preference followed');
+await go(pe,'balcon-cafe');
 ok(await pe.evaluate(()=>/Balcony with Coffee/.test(document.getElementById('puzzleSceneName').textContent)&&/Hint/.test(document.getElementById('hintBtn').textContent)&&/Tap a piece/.test(document.getElementById('puzzleInstructions').textContent)),'puzzle screen in English');
 await pe.locator('#langToggle').click();
 ok(await pe.evaluate(()=>localStorage.getItem('ritnome-bpm-lang')==='es'&&/Pista/.test(document.getElementById('hintBtn').textContent)&&S&&S.P.length===9&&/Balcón/.test(document.getElementById('puzzleSceneName').textContent)),'toggle switches language and saves it without disturbing the puzzle');
+
+// ---- gallery: real artwork, descriptions, full-screen viewer, merchandise-ready structure
+const pg=await open(await mk(390,844,'es',true));
+const art=await pg.evaluate(async()=>{const bad=[];for(const s of SCENES){const c=await loadSource(s);if(c.kind!=='image'||c.width!==900)bad.push(s.id);const a=artworkOf(s.id);if(!a||a.description.es.length<60||a.description.en.length<60||!a.location.es||!a.location.en)bad.push(s.id+' text')}return{bad,prov:ART_PROVISIONAL.slice().sort().join(),merch:MERCH.enabled,pm:ARTWORKS.filter(a=>a.merch.printMaster!==null).length}});
+ok(art.bad.length===0,'all 22 scenes use their real WebP artwork and have bilingual descriptions '+art.bad.join());
+ok(art.prov==='balcon-cafe,chinchorro,lechonera,piragua,plaza-mercado','five provisional artworks are tracked');
+ok(art.merch===false&&art.pm===0,'merchandise is architected but disabled (no print masters, no purchases)');
+await pg.locator('.scene-card[data-id="el-morro"]').click();
+const gv=await pg.evaluate(()=>{const g=document.getElementById('gview');return{show:g.classList.contains('show'),title:document.getElementById('gvTitle').textContent,loc:document.getElementById('gvLoc').textContent,cat:document.getElementById('gvCat').textContent,desc:document.getElementById('gvDesc').textContent.length,done:document.getElementById('gvDone').hidden,chips:[...document.querySelectorAll('#gvDiff .diff-btn')].map(b=>b.dataset.d).join(),act:document.querySelector('#gvDiff .diff-btn.active').dataset.d,merchHidden:document.getElementById('gvMerch').hidden&&document.getElementById('gvMerch').textContent==='',txt:/comprar|buy|precio|price|cart|carrito|checkout|\$\s?\d/i.test(g.innerText),puz:document.getElementById('puzzleScreen').classList.contains('active')}});
+ok(gv.show&&gv.title==='El Morro'&&gv.loc==='San Juan'&&gv.cat==='Monumentos'&&gv.desc>60&&gv.done&&gv.chips==='4,9,16,25'&&gv.act==='9'&&!gv.puz,'tapping a gallery card opens the full-screen artwork with description, level chips and no puzzle yet');
+ok(gv.merchHidden&&!gv.txt,'merchandise slot is empty and the gallery shows no price, cart or buy wording');
+await pg.locator('#gvNext').click();ok(await pg.evaluate(()=>gvScene.id==='san-cristobal'&&document.getElementById('gvTitle').textContent==='San Cristóbal'),'next artwork');
+await pg.locator('#gvPrev').click();await pg.locator('#gvPrev').click();ok(await pg.evaluate(()=>gvScene.id==='lechonera'),'previous artwork wraps around the gallery');
+await pg.keyboard.press('ArrowRight');ok(await pg.evaluate(()=>gvScene.id==='el-morro'),'arrow keys browse the gallery');
+await pg.locator('#gvImm').click();ok(await pg.evaluate(()=>{const g=document.getElementById('gview'),c=document.getElementById('gvCanvas').getBoundingClientRect();return g.classList.contains('imm')&&getComputedStyle(document.querySelector('.gv-info')).display==='none'&&c.width>=380&&Math.abs(c.width-c.height)<=1}),'"artwork only" mode fills the screen with just the picture');
+await pg.locator('#gvImmOff').click();ok(await pg.evaluate(()=>!document.getElementById('gview').classList.contains('imm')),'artwork-only mode can be left');
+await pg.locator('#gvDiff .diff-btn[data-d="16"]').click();ok(await pg.evaluate(()=>diff===16&&document.querySelector('#diffSel .diff-btn.active').dataset.d==='16'),'level chosen in the viewer carries to the gallery');
+await pg.keyboard.press('Escape');ok(await pg.evaluate(()=>!document.getElementById('gview').classList.contains('show')&&document.getElementById('selectScreen').classList.contains('active')),'Escape closes the viewer back to the gallery');
+await pg.locator('.cat-tab').nth(3).click();ok(await pg.evaluate(()=>document.querySelectorAll('.scene-card').length===5&&/Playas/.test(document.getElementById('catDesc').textContent)),'cultural category filter (Naturaleza) shows its 5 artworks and a caption');
+await pg.locator('.scene-card').first().click();await pg.locator('#gvNext').click();await pg.locator('#gvNext').click();await pg.locator('#gvNext').click();await pg.locator('#gvNext').click();await pg.locator('#gvNext').click();ok(await pg.evaluate(()=>gvScene.category==='nature'),'browsing stays inside the chosen category');
+await pg.locator('#gvPlay').click();await pg.waitForTimeout(350);ok(await pg.evaluate(()=>S&&S.diff===16&&S.P.length===16&&S.src.kind==='image'&&!document.getElementById('gview').classList.contains('show')),'Armar este rompecabezas starts the chosen level with the real artwork');
+await pg.evaluate(()=>{for(const i of S.order){tapPiece(i);tapSlot(i)}});await pg.waitForTimeout(100);
+await pg.locator('#mView').click();ok(await pg.evaluate(()=>document.getElementById('gview').classList.contains('show')&&!document.getElementById('gvGal').hidden&&document.getElementById('gvPrev').hidden&&window.__rep===1),'completed artwork opens in the full-screen viewer after the puzzle, without a second report');
+await pg.locator('#gvGal').click();ok(await pg.evaluate(()=>document.getElementById('selectScreen').classList.contains('active')&&!document.getElementById('gview').classList.contains('show')),'viewer returns to the gallery');
+await pg.locator('#langToggle').click();await pg.locator('.scene-card').first().click();ok(await pg.evaluate(()=>/Beaches|beach/i.test(document.getElementById('gvDesc').textContent)||/the/.test(document.getElementById('gvDesc').textContent)),'English description in the viewer');
+
+// ---- artwork records and merchandise architecture
+const rec=await pg.evaluate(()=>{const ids=ARTWORKS.map(a=>a.collectionId),prods=ARTWORKS.map(a=>a.productId);const bad=[];
+ ARTWORKS.forEach((a,i)=>{if(!/^ISLA-\d{3}$/.test(a.collectionId))bad.push(a.sceneId+' collectionId');if(!/^PRD-ISLA-\d{3}$/.test(a.productId)||a.productId.slice(4)!==a.collectionId)bad.push(a.sceneId+' productId');
+  if(!a.title.es||!a.title.en||a.description.es.length<60||a.description.en.length<60||!a.location.es||!a.location.en)bad.push(a.sceneId+' text');
+  if(!CATEGORIES.some(c=>c.id===a.category))bad.push(a.sceneId+' category');if(a.image!=='isla/'+a.sceneId+'.webp')bad.push(a.sceneId+' image');
+  if(a.merch.status!=='not-available'||a.merch.printMaster!==null)bad.push(a.sceneId+' merch');if(!['final','provisional'].includes(a.imageStatus))bad.push(a.sceneId+' imageStatus');
+  if(ART[a.sceneId]!==a.image)bad.push(a.sceneId+' ART');});
+ return{n:ARTWORKS.length,uid:new Set(ids).size,uprod:new Set(prods).size,first:ids[0],last:ids[21],prov:ARTWORKS.filter(a=>a.imageStatus==='provisional').map(a=>a.sceneId).sort().join(),bad,exp:[...document.querySelectorAll('#gview button')].map(b=>b.id)}});
+ok(rec.n===22&&rec.uid===22&&rec.uprod===22&&rec.first==='ISLA-001'&&rec.last==='ISLA-022','22 artwork records with unique permanent collection and product IDs');
+ok(rec.bad.length===0,'every record has bilingual title and description, category, location, image path, product ID, merchandise status '+rec.bad.join());
+ok(rec.prov==='balcon-cafe,chinchorro,lechonera,piragua,plaza-mercado','provisional images flagged in the records (to be replaced by full-resolution originals)');
+const src=require('fs').readFileSync(BPM+'/recreation-isla.html','utf8');
+ok(!/stripe|checkout\.|price_|cart|carrito|add to bag|comprar ahora|buy now/i.test(src.replace(/\/\/[^\n]*/g,'')),'no purchasing code, prices or Stripe references anywhere in the page');
+const ms=src.indexOf('function renderMerch'),me=src.indexOf('return false}',ms)+12;
+ok(!/INSTITUCIONAL|completionModal|doneMap|sessionStorage|localStorage/.test(src.slice(ms,me+1)),'merchandise code is independent of institutional reporting, progress and storage');
+ok(/window\.INSTITUCIONAL=\{done:\{id:'completionModal'/.test(src)&&!/MERCH|ARTWORKS|COLLECTION/.test(src.slice(src.indexOf('window.INSTITUCIONAL'))),'institutional hook untouched and unaware of merchandise');
+await pg.evaluate(()=>{MERCH.showComingSoon=true});await pg.locator('.scene-card').first().click();
+ok(await pg.evaluate(()=>{const m=document.getElementById('gvMerch');return !m.hidden&&/Collect|Coleccionar/.test(m.textContent)&&m.dataset.collection==='ISLA-014'&&m.dataset.product==='PRD-ISLA-014'&&!m.querySelector('button,a')}),'optional "coming soon" label can be switched on, with no button or link, and carries the record IDs');
+await pg.evaluate(()=>{MERCH.showComingSoon=false;closeGallery()});
+
+// ---- independence: the collection data stands alone; the gallery works with no institutional script at all
+const vm=require('vm');const csrc=require('fs').readFileSync(BPM+'/isla/collection.js','utf8');const sandbox={window:{}};vm.createContext(sandbox);vm.runInContext(csrc,sandbox);const col=sandbox.window.ISLA_COLLECTION;
+ok(col&&col.artworks.length===22&&col.merch.enabled===false,'collection.js loads on its own in plain JavaScript (no browser, no game) with 22 records and merchandise off');
+ok(!/institucional|INSTITUCIONAL|completion|stripe|price|\$/i.test(csrc.replace(/\/\/[^\n]*/g,'')),'collection.js contains no institutional, reporting, price or Stripe content');
+ok(col.artworks.every(a=>Object.keys(a).sort().join()==='category,collectionId,description,image,imageStatus,location,merch,productId,prompt,sceneId,title'),'every record has exactly the agreed fields');
+ok(require('fs').existsSync(BPM+'/isla/'+'el-morro.webp')&&col.artworks.every(a=>require('fs').existsSync(BPM+'/'+a.image)),'every record points at an existing image file');
+{const c=await mk(390,844,'es',true);await c.route(/institucional\.js/,r=>r.abort());const q=await open(c);
+ await q.locator('.scene-card[data-id="faro-arecibo"]').click();await q.locator('#gvPlay').click();await q.waitForTimeout(400);
+ await q.evaluate(()=>{for(const i of S.order){tapPiece(i);tapSlot(i)}});
+ ok(await q.evaluate(()=>S.done&&document.getElementById('completionModal').classList.contains('active')&&typeof window.INSTITUCIONAL==='object'),'with no institutional script loaded, the gallery and puzzles still work completely (public use, no subscription)');
+ ok(q.errs.length===0,'no errors without the institutional script '+q.errs.join());await c.close()}
+ok(pg.errs.length===0,'no page errors in the gallery tests '+pg.errs.join());
+for(const [w,h,label,touch] of [[390,844,'phone',1],[360,640,'small',1],[844,390,'land',1],[820,1180,'tablet',1],[1280,800,'desktop',0]]){
+ const c=await mk(w,h,'es',touch);const q=await open(c);await q.locator('.scene-card[data-id="vejigantes"]').click();await q.waitForTimeout(500);
+ const r=await q.evaluate(()=>{const R=s=>document.querySelector(s).getBoundingClientRect(),cv=R('#gvCanvas'),pl=R('#gvPlay');return{ov:document.documentElement.scrollWidth-innerWidth,gov:document.getElementById('gview').scrollWidth-innerWidth,cw:Math.round(cv.width),ch:Math.round(cv.height),playB:Math.round(pl.bottom),ih:innerHeight,x:R('#gvClose').width,nav:R('#gvNext').height}});
+ await q.screenshot({path:OUT+'/isla-viewer-'+label+'.png'});
+ ok(r.gov<=0&&r.ov<=0,'viewer '+label+': no sideways scrolling');ok(r.cw>=280&&Math.abs(r.cw-r.ch)<=1,'viewer '+label+': artwork large and square ('+r.cw+')');ok(r.x>=48&&r.nav>=48,'viewer '+label+': close and arrows are touch size');
+ if(label==='phone'||label==='tablet'||label==='desktop')ok(r.playB<=r.ih,'viewer '+label+': the puzzle button is visible without scrolling');
+ if(label==='land'||label==='desktop')ok(r.ch<=r.ih,'viewer '+label+': artwork fits the screen height');
+ await c.close()}
 // ---- layouts
-async function lay(w,h,d,label,touch){const c=await mk(w,h,'es',touch);const q=await open(c);await q.locator('.diff-btn[data-d="'+d+'"]').click();await q.locator('.scene-card').nth(4).click();await q.waitForTimeout(350);
+async function lay(w,h,d,label,touch){const c=await mk(w,h,'es',touch);const q=await open(c);await q.locator('.diff-btn[data-d="'+d+'"]').click();await go(q,'cabo-rojo');
  const r=await q.evaluate(()=>{const R=s=>document.querySelector(s).getBoundingClientRect();const bd=R('#puzzleBoard'),tr=R('#pieceTray'),sl=R('.puzzle-slot'),tp=document.querySelector('.tray-piece').getBoundingClientRect();
   return{ov:document.documentElement.scrollWidth-innerWidth,bw:Math.round(bd.width),bh:Math.round(bd.height),bBottom:Math.round(bd.bottom),trTop:Math.round(tr.top),slot:Math.round(Math.min(sl.width,sl.height)),tp:Math.round(Math.min(tp.width,tp.height)),btn:Math.round(document.getElementById('hintBtn').getBoundingClientRect().height),ih:innerHeight,sh:document.documentElement.scrollHeight,ref:Math.round(R('#refBtn').width)}});
  await q.screenshot({path:OUT+'/isla-'+label+'-'+d+'.png'});await c.close();return r}
