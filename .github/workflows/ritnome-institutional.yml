@@ -70,3 +70,4 @@ jobs:
       - run: RITNOME_BPM_DIR="$PWD/site" node ritnome-sopa.browser.test.js
       - run: RITNOME_BPM_DIR="$PWD/site" node ritnome-domino.browser.test.js
       - run: RITNOME_BPM_DIR="$PWD/site" node ritnome-solitario.browser.test.js
+      - run: RITNOME_BPM_DIR="$PWD/site" node ritnome-isla.browser.test.js
