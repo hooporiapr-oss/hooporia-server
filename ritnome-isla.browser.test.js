@@ -154,7 +154,7 @@ ok(await pe.evaluate(()=>localStorage.getItem('ritnome-bpm-lang')==='es'&&/Pista
 const pg=await open(await mk(390,844,'es',true));
 const art=await pg.evaluate(async()=>{const bad=[];for(const s of SCENES){const c=await loadSource(s);if(c.kind!=='image'||c.width!==900)bad.push(s.id);const a=artworkOf(s.id);if(!a||a.description.es.length<60||a.description.en.length<60||!a.location.es||!a.location.en)bad.push(s.id+' text')}return{bad,prov:ART_PROVISIONAL.slice().sort().join(),merch:MERCH.enabled,pm:ARTWORKS.filter(a=>a.merch.status!=='not-available').length}});
 ok(art.bad.length===0,'all 22 scenes use their real WebP artwork and have bilingual descriptions '+art.bad.join());
-ok(art.prov==='balcon-cafe,chinchorro,lechonera,piragua,plaza-mercado','five provisional artworks are tracked');
+ok(art.prov==='','all 22 artworks are final (none provisional)');
 ok(art.merch===false&&art.pm===0,'merchandise is architected but disabled (no print masters, no purchases)');
 await pg.locator('.scene-card[data-id="el-morro"]').click();
 const gv=await pg.evaluate(()=>{const g=document.getElementById('gview');return{show:g.classList.contains('show'),title:document.getElementById('gvTitle').textContent,loc:document.getElementById('gvLoc').textContent,cat:document.getElementById('gvCat').textContent,desc:document.getElementById('gvDesc').textContent.length,done:document.getElementById('gvDone').hidden,chips:[...document.querySelectorAll('#gvDiff .diff-btn')].map(b=>b.dataset.d).join(),act:document.querySelector('#gvDiff .diff-btn.active').dataset.d,merchHidden:document.getElementById('gvMerch').hidden&&document.getElementById('gvMerch').textContent==='',txt:/comprar|buy|precio|price|cart|carrito|checkout|\$\s?\d/i.test(g.innerText),puz:document.getElementById('puzzleScreen').classList.contains('active')}});
@@ -185,7 +185,7 @@ const rec=await pg.evaluate(()=>{const ids=ARTWORKS.map(a=>a.collectionId),prods
  return{n:ARTWORKS.length,uid:new Set(ids).size,uprod:new Set(prods).size,first:ids[0],last:ids[21],prov:ARTWORKS.filter(a=>a.imageStatus==='provisional').map(a=>a.sceneId).sort().join(),bad,exp:[...document.querySelectorAll('#gview button')].map(b=>b.id)}});
 ok(rec.n===22&&rec.uid===22&&rec.uprod===22&&rec.first==='ISLA-001'&&rec.last==='ISLA-022','22 artwork records with unique permanent collection and product IDs');
 ok(rec.bad.length===0,'every record has bilingual title and description, category, location, image path, product ID, merchandise status '+rec.bad.join());
-ok(rec.prov==='balcon-cafe,chinchorro,lechonera,piragua,plaza-mercado','provisional images flagged in the records (to be replaced by full-resolution originals)');
+ok(rec.prov==='','all 22 records are marked final');
 const src=require('fs').readFileSync(BPM+'/recreation-isla.html','utf8');
 ok(!/stripe|checkout\.|price_|cart|carrito|add to bag|comprar ahora|buy now/i.test(src.replace(/\/\/[^\n]*/g,'')),'no purchasing code, prices or Stripe references anywhere in the page');
 const ms=src.indexOf('function renderMerch'),me=src.indexOf('return false}',ms)+12;
