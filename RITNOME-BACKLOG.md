@@ -17,6 +17,12 @@ Items found during the game-by-game review. They are recorded here and are not p
 - Risk: low (read-only, only on that view). It still breaks the rule that institutional sessions never contact the athlete database.
 - Proposed: review in The Fortress's own game cycle. Do not change the athletes' page.
 
+### B3 — Browser CI job cannot check out the private site repo (RITNOME_SITE_TOKEN)
+- Found: Phase 1 deploy verification, 2026-11-29 (run 46255359654; same failure on the earlier run 46253119457, so it predates Phase 1).
+- The advisory "browser" job fails at the checkout step: the default workflow token cannot read the private hooporiapr-oss/ritnome-bpm repo. Unit and reporting-foundation jobs pass and the run is "success" overall.
+- Effect: the site-dependent suites (website, identity, journey, report and the game suites) run in CI only once a token is available. They all pass locally.
+- Proposed (owner side): confirm the RITNOME_SITE_TOKEN secret exists and has read access to the site repo, then re-run. Do not weaken or skip the tests and do not put credentials in the repo or in chat.
+
 ## Temporary suspensions (Ritnome catalog only)
 - Zona — paused 2026-11-28; Ritnome-owned ritnome.com/zona.html is a candidate (Game 07, on hold).
 - Zona Roja — paused 2026-11-28 (athlete-database writes; score reported as BPM). Review: Game 08.
