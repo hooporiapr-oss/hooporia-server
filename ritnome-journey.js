@@ -38,7 +38,7 @@ async function load(){$('msg').textContent='';const from=$('from').value,to=$('t
   data=d;render();}catch{$('msg').textContent=lang==='es'?'Sin conexión.':'Offline.';}}
 const actName=k=>{const a=data&&data.catalog&&data.catalog[k];return a?(lang==='es'?a.es:a.en).replace(/\s*\(.*\)$/,''):k;};
 const catOf=k=>{const a=data&&data.catalog&&data.catalog[k];return a?a.category:'';};
-const setLabel=s=>s==='default'?'':s==='comfort'?(lang==='es'?'modo cómodo':'comfort mode'):/^bpm\d+$/.test(s)?s.replace('bpm','')+' BPM':s;
+const setLabel=s=>s==='default'?'':s==='comfort'?(lang==='es'?'modo cómodo':'comfort mode'):s==='tap-v2'?(lang==='es'?'tocar · protocolo 2':'tap · protocol 2'):s==='swipe-v2'?(lang==='es'?'reto de dirección · protocolo 2':'direction challenge · protocol 2'):/^bpm\d+$/.test(s)?s.replace('bpm','')+' BPM':s;
 // ---- factual story (templates)
 function story(d){const s=d.summary,es=lang==='es',out=[];
  if(n0(s.entries)===0){out.push(t('nothing'));return out;}

@@ -15,9 +15,15 @@ const jwt=(sub,session)=>b64({alg:'HS256'})+'.'+b64({sub,role:'authenticated',se
 let pass=0;const ok=(n,c)=>{assert.ok(c,n);pass++;console.log('✔ '+n);};
 // Per-activity script: how to reach "one game finished" from a fresh page, plus what must be true in institutional mode.
 const GATE={
- 'reaction-speed':{athleteMode:async p=>{await p.goto('https://vreaction.com/vr-reaction-speed.html');},
-  inst:async p=>({nameHidden:await p.isHidden('#playerNameInputMain'),preset:await p.evaluate(()=>document.documentElement.classList.contains('comfort')),hub:await p.evaluate(()=>[...document.querySelectorAll('a')].some(a=>/institutional\.ritnome\.com\/desk/.test(a.href)))}),
-  finishGame:async p=>{await p.evaluate(()=>{document.getElementById('endBpm').textContent='72';document.getElementById('end').hidden=false;});}},
+ 'reaction-speed':{athleteMode:async p=>{await p.goto('https://ritnome.com/reaction-speed.html');},
+  inst:async p=>({nameHidden:await p.evaluate(()=>!document.querySelector('input[type=text]')),preset:await p.evaluate(()=>document.getElementById('mTap').getAttribute('aria-pressed')==='true'),hub:await p.evaluate(()=>![...document.querySelectorAll('a[href]')].some(a=>/vreaction|mobile-hub|reaction-velocity/.test(a.href)))}),
+  finishGame:async p=>{await p.click('#startBtn');   // practice + 5 measured rounds, real taps on the circle
+   for(let i=0;i<14&&await p.evaluate(()=>RS.state().state!=='done');i++){
+    await p.waitForFunction(()=>{const a=RS.state();return a.state==='done'||a.state==='rest'||(a.state==='live'&&a.onset!==null)},null,{timeout:15000});
+    if(await p.evaluate(()=>RS.state().state==='done'))break;
+    if(await p.evaluate(()=>RS.state().state==='rest')){await p.click('#restGo');continue;}await p.waitForTimeout(300);
+    const b=await p.locator('#stim').boundingBox();await p.mouse.click(b.x+b.width/2,b.y+b.height/2);
+    await p.waitForFunction(()=>RS.state().state!=='live',null,{timeout:5000});}}},
  'swipe-it':{athleteMode:async p=>{await p.goto('https://vreaction.com/vr-swipe-it.html');},
   inst:async p=>({nameHidden:await p.isHidden('#playerNameInputMain'),preset:await p.evaluate(()=>!document.getElementById('startBtn').disabled&&document.getElementById('bpmInput').value==='60'),hub:await p.evaluate(()=>[...document.querySelectorAll('a')].some(a=>/institutional\.ritnome\.com\/desk/.test(a.href)))}),
   finishGame:async p=>{await p.evaluate(()=>{document.getElementById('endHits').textContent='66';document.getElementById('end').hidden=false;});}},
