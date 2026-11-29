@@ -64,4 +64,5 @@ ok(GAMES.every(f=>/ritnome-game\.css/.test(rd(f))&&!/fonts\.(googleapis|gstatic)
 ok(!/ff686c|7ab7ff|bca0ff/i.test(rd('index.html').replace(/<style>[\s\S]*?<\/style>/,'')),'home page has no rainbow circles');
 ok(/site-foot/.test(rd('index.html'))&&/identidad-musical\.html/.test(rd('index.html')),'home page has the shared footer and links the musical identity page');
 if(fs.existsSync(path.join(BPM,'identidad-musical.html'))){const im2=rd('identidad-musical.html');ok(/Toca el c[ií]rculo cuando aparezca/.test(im2)&&/Tap the circle when it appears/.test(im2)&&!/Toca con el pulso|Tap along with the beat/.test(im2),'Identidad Musical describes Reaction Speed as a visual-signal response (ES+EN), not beat synchronization');}
+if(fs.existsSync(path.join(BPM,'identidad-musical.html'))){const im3=rd('identidad-musical.html');ok(/c[oó]mo respondes a una se[nñ]al visual/.test(im3)&&/how you respond to a visual signal/.test(im3)&&!/respondes al pulso|respond to the beat/.test(im3),'Identidad Musical: responses to a visual signal in both languages');}
 console.log('Website Phase 1+2: PASS '+pass+' / FAIL '+fail);process.exit(fail?1:0);
