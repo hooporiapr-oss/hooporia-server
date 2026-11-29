@@ -69,4 +69,13 @@ if(fs.existsSync(path.join(BPM,'identidad-musical.html'))){const im3=rd('identid
 {const J=fs.readFileSync(path.join(__dirname,'ritnome-journey.js'),'utf8'),R=fs.readFileSync(path.join(__dirname,'ritnome-report.js'),'utf8');const i=J.indexOf('explicitly fictional sample'),sj=J.slice(i);
 ok(/setting:'tap-v2'/.test(sj)&&/setting:'comfort'/.test(sj)&&/encadena-compas-v1/.test(sj),'Mi Trayectoria sample shows Reaction Speed tap-v2 next to a separate legacy comfort series, and Encadena');
 ok(/white-space:nowrap">· '\+pct\+'\\u00a0%/.test(R)&&/available_activities:7/.test(R.slice(R.indexOf('explicitly fictional sample'))),'executive report keeps the percentage on one line and the sample states 7 available today');}
+// Flagship homepage section: La Isla, LeLoLai Letras, La Marquesina, Progress View with real artwork, game screenshots and report previews
+{const ix=rd('index.html');
+ok(/id="isla"[^>]*class="fl-isla"|class="fl-isla"/.test(ix)&&(ix.match(/class="fl-art"/g)||[]).length===6&&(ix.match(/href="\/isla\.html#ISLA-\d{3}"/g)||[]).length===6,'home: La Isla flagship with six clickable artworks deep-linked by permanent ID');
+ok(/Un pedacito de Puerto Rico, pieza por pieza\./.test(ix)&&/A little piece of Puerto Rico, piece by piece\./.test(ix),'home: signature phrase in both languages');
+ok(/href="recreation-sopa\.html"/.test(ix)&&/href="recreation-domino\.html"/.test(ix)&&/LeLoLai Letras/.test(ix)&&/La Marquesina/.test(ix)&&/Progress View/.test(ix),'home: LeLoLai Letras, La Marquesina and Progress View flagship cards');
+const imgs=[...ix.matchAll(/<img[^>]*src="([^"]+)"/g)].map(m=>m[1]).filter(u=>/^(home|samples|isla)\//.test(u));
+ok(imgs.length===12&&imgs.every(u=>fs.existsSync(path.join(BPM,u))),'home: every flagship image exists ('+imgs.length+')');
+ok(/informe-ejecutivo-muestra-es\.png/.test(ix)&&/executive-report-sample-en\.png/.test(ix)&&/datos ficticios/.test(ix)&&/fictional data/.test(ix),'home: institutional report preview in both languages, labelled fictional');
+ok(/href="https:\/\/institutional\.ritnome\.com\/(desk|enroll)"/.test(ix)&&/href="#suscripcion"/.test(ix)&&/\$149 USD/.test(ix),'home: institutional links and subscription preserved');}
 console.log('Website Phase 1+2: PASS '+pass+' / FAIL '+fail);process.exit(fail?1:0);
