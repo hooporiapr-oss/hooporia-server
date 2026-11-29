@@ -95,7 +95,7 @@ const FAST={foreMin:400,foreMax:700,feedback:250};
   ok(cps.length===1&&cps[0][1].games_completed===1&&prs.length===1,'completed measurement reported exactly once (one checkpoint with games_completed 1, one progress)');
   const pg=prs[0][1];
   ok(pg.setting==='tap-v2'&&pg.personal_bpm===r.res.bpm&&pg.result.protocol==='rs-tap-median-v2'&&pg.result.status==='complete'&&pg.result.median_ms===med&&pg.result.rounds_valid===5&&pg.result.rounds_planned===5,'progress carries protocol, status complete, median ms and personal BPM');
-  ok(Object.keys(pg).every(k=>['setting','personal_bpm','result'].includes(k))&&Object.keys(pg.result).every(k=>['protocol','status','rounds_planned','rounds_valid','rounds_excluded','median_ms','bpm'].includes(k)),'report uses only the existing report fields (compatible with the reporting service)');
+  ok(Object.keys(pg).every(k=>['setting','personal_bpm','result'].includes(k))&&Object.keys(pg.result).every(k=>['protocol','status','rounds_planned','rounds_valid','rounds_excluded','median_ms','bpm','outside_record_range'].includes(k)),'report uses only the existing report fields (compatible with the reporting service)');
   // re-render (language) and leaving after completion never report again
   await p.click('#langBtn');await p.click('#langBtn');
   await p.evaluate(()=>dispatchEvent(new PageTransitionEvent('pagehide')));
@@ -124,6 +124,11 @@ const FAST={foreMin:400,foreMax:700,feedback:250};
   let s=await p.evaluate(()=>({v:RS.state().valid.length,x:RS.state().excluded,m:document.getElementById('pmsg').textContent}));
   ok(s.v===0&&s.x===2&&/antes de tiempo/.test(s.m)&&/se repite/.test(s.m),'touch before the circle appears: excluded, friendly message, round repeats');
   const fast=await tapAt(p,60);ok(fast.measured===null,'response faster than 150 ms after onset: excluded as too early');
+  const v0=await p.evaluate(()=>({v:RS.state().valid.length,planned:RS.state().planned}));
+  const b1=await tapAt(p,140);
+  ok(b1.measured===null&&await p.evaluate(v=>RS.state().valid.length===v.v&&RS.state().planned===v.planned,v0),'140 ms: excluded, nothing recorded, planned rounds unchanged (the round simply repeats)');
+  const b2=await tapAt(p,160);
+  ok(b2.measured!==null&&Math.abs(b2.measured-b2.intended)<=4&&b2.measured>=150,'160 ms: accepted and recorded as measured ('+(b2.measured)+' ms), never clamped or adjusted');
   const off=await tapAt(p,500,'off');ok(off.measured===null&&/dentro del círculo/.test(await p.evaluate(()=>document.getElementById('pmsg').textContent)),'touch outside the circle: excluded, round repeats');
   for(let i=0;i<4;i++)await tapAt(p,50);
   ok(await st(p)!=='done'&&await p.evaluate(()=>!document.getElementById('play').hidden),'no three-miss termination: still playing after 7 excluded rounds');
@@ -168,7 +173,7 @@ const FAST={foreMin:400,foreMax:700,feedback:250};
  // ── 5. ten rounds and the directional challenge (separate protocol)
  {const {p,ctx}=await open({inst:true});
   await p.click('#r10');await p.click('#mDir');
-  ok(await p.evaluate(()=>/no se compara/.test(document.getElementById('modeNote').textContent)),'direction challenge is labelled optional and not comparable with tap');
+  ok(await p.evaluate(()=>{const n=document.getElementById('modeNote').textContent;return /no se compara/.test(n)&&/cuándo empieza tu respuesta/.test(n)&&/no la rapidez del deslizamiento/.test(n)}),'direction challenge explains it measures response initiation, not swipe speed, and is not comparable with tap');
   await p.click('#startBtn');await swipeAt(p,500,true);
   const tapInDir=await swipeAt(p,500,true,true);ok(tapInDir.measured===null,'direction challenge: a tap without swiping is excluded');
   const wrong=await swipeAt(p,500,false);ok(wrong.measured===null,'direction challenge: wrong direction excluded');
@@ -181,15 +186,17 @@ const FAST={foreMin:400,foreMax:700,feedback:250};
   ok(pg.setting==='swipe-v2'&&pg.result.protocol==='rs-swipe-median-v2'&&pg.result.rounds_planned===10,'direction results reported under their own protocol and setting');
   await ctx.close();}
 
- // ── 6. audio range: measured result never altered
- {const {p,ctx}=await open();
-  await p.click('#startBtn');await tapAt(p,500);for(let i=0;i<5;i++)await tapAt(p,2100);
+ // ── 6. audio range and record range: measured result never altered
+ {const {p,ctx}=await open({inst:true});
+  await p.click('#startBtn');await tapAt(p,500);for(let i=0;i<5;i++)await tapAt(p,3100);
   await p.waitForFunction(()=>RS.state().state==='done');
   const b=await p.evaluate(()=>RS.state().result.bpm);
-  ok(b<40&&await p.evaluate(()=>!document.getElementById('musicNote').hidden&&/40 BPM/.test(document.getElementById('musicNote').textContent)),'slow result ('+b+' BPM): note says the music plays at 40 BPM and the measured rhythm stays '+b);
+  ok(b===19&&await p.evaluate(()=>!document.getElementById('musicNote').hidden&&/40 BPM/.test(document.getElementById('musicNote').textContent)&&/19 BPM/.test(document.getElementById('musicNote').textContent)),'slow result ('+b+' BPM): note says the music plays at 40 BPM and the measured rhythm stays '+b);
   await p.click('#musicBtn');await p.waitForTimeout(200);
   const g=await p.evaluate(()=>({t:window.__groove.tempo,m:window.__groove.measured,big:document.getElementById('resBpm').textContent}));
   ok(g.t===40&&g.m===b&&g.big===String(b),'playback tempo 40, displayed and measured result unchanged');
+  const pg=(await calls(p)).filter(x=>x[0]==='progress')[0][1];
+  ok(pg.result.status==='complete'&&pg.result.bpm===19&&pg.result.outside_record_range===true&&pg.personal_bpm===undefined,'result below the record range (20–300): reported complete with its true BPM, flagged, no stored personal BPM (never changed to fit)');
   await p.click('#againBtn');ok(await p.evaluate(()=>!window.__groove),'music stops when a new measurement starts');
   await ctx.close();}
 

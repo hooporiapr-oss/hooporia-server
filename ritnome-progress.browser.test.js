@@ -65,21 +65,34 @@ let pass=0;const ok=(n,c)=>{assert.ok(c,n);pass++;console.log('✔ '+n);};
  await measure(p,800);await measure(p,750);   // 60000/800 = 75 BPM, 60000/750 = 80 BPM
  await p.waitForTimeout(800);
  let rows=(await db.query(`SELECT handle_id,setting,personal_bpm,result FROM public.ritnome_participant_progress ORDER BY recorded_at`)).rows;
+ // a partial session (finished after practice + 1 round) for the same participant: recorded as partial, no BPM
+ await p.click('#againBtn');for(let i=0;i<2;i++){await p.waitForFunction(()=>{const a=RS.state();return a.state==='live'&&a.onset!==null});
+  await p.evaluate(async()=>{const a=RS.state();while(performance.now()-a.onset<600)await new Promise(r=>setTimeout(r,2));const s=document.getElementById('stim').getBoundingClientRect();document.getElementById('field').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerId:1,clientX:s.left+s.width/2,clientY:s.top+s.height/2,pointerType:'touch'}));});
+  await p.waitForFunction(()=>RS.state().state!=='live');}
+ await p.click('#finishBtn');await p.waitForTimeout(900);
+ const part=(await db.query(`SELECT personal_bpm,result FROM public.ritnome_participant_progress ORDER BY recorded_at DESC LIMIT 1`)).rows[0];
+ ok('partial session recorded as partial with no personal BPM',part.result.status==='partial'&&part.personal_bpm===null&&part.result.bpm===undefined);
+ ok('partial session is not a completed game (games_completed stays 2)',(await db.query(`SELECT max((payload->>'games_completed')::int) g FROM public.ritnome_activity_event`)).rows[0].g===2);
  ok('two progress rows for participant 1: tap protocol 2, median-derived BPM 75 and 80, status complete',rows.length===2&&rows.every(x=>x.handle_id===hs[0].handle_id&&x.setting==='tap-v2'&&x.result.protocol==='rs-tap-median-v2'&&x.result.status==='complete')&&Number(rows[0].personal_bpm)===75&&Number(rows[1].personal_bpm)===80);
  // switch participant from the banner, one more game
  await p.click('.ri-banner .ri-who');await p.waitForTimeout(300);await p.click('.ri-overlay button[data-h] >> nth=1');await p.waitForTimeout(400);
  await measure(p,980);
  rows=(await db.query(`SELECT handle_id FROM public.ritnome_participant_progress ORDER BY recorded_at`)).rows;
- ok('participant switched at the station: third row belongs to participant 2',rows.length===3&&rows[2].handle_id===hs[1].handle_id);
+ ok('participant switched at the station: the newest row belongs to participant 2',rows.length===4&&rows[3].handle_id===hs[1].handle_id);
  ok('facility run still counts 3 games',(await db.query(`SELECT max((payload->>'games_completed')::int) g FROM public.ritnome_activity_event`)).rows[0].g===3);
  ok('no request to any other host',other.length===0);
  await p.close();
+ // earlier protocol (vreaction swipe/average, setting "comfort") for the same participant: must stay a separate series
+ {const run=(await db.query(`SELECT run_id FROM public.ritnome_participant_progress LIMIT 1`)).rows[0].run_id;
+  await db.query(`INSERT INTO public.ritnome_participant_progress(handle_id,run_id,seq,activity_key,setting,personal_bpm,minutes,result,recorded_at) VALUES ($1,$2,9001,'reaction-speed','comfort',62,5,'{"bpm":62}',now()-interval '3 days'),($1,$2,9002,'reaction-speed','comfort',66,5,'{"bpm":66}',now()-interval '2 days')`,[hs[0].handle_id,run]);}
  // desk: Individual Progress shows the participant's runs, baseline and latest
  const d=await ctx.newPage();d.on('pageerror',e=>errs.push(e.message));await d.goto(SERVICE+'/desk');await d.fill('#email','owner@a');await d.fill('#password','pw');await d.click('#form button[type=submit]');await d.waitForTimeout(900);
  await d.click('[data-tab=progress]');await d.waitForTimeout(600);await d.click('[data-card=journey]');await d.waitForTimeout(300);
  ok('handles table shows labels and one recorded activity each (both played in the same run)',await d.evaluate(()=>{const tds=[...document.querySelectorAll('#handlesTable tr')].slice(1).map(r=>[...r.children].map(c=>c.textContent.trim()));return tds.length===2&&/^[0-9A-F]{6}$/.test(tds[0][0])&&tds[0][2]==='1'&&tds[1][2]==='1';}));
  await d.click('#handlesTable button[data-view] >> nth=0');await d.waitForTimeout(700);
- ok('Individual Progress: Reaction Speed, tap-v2 setting, baseline 75 → latest 80',await d.evaluate(()=>{const tx=document.getElementById('individual').textContent;return /Reaction Speed/.test(tx)&&/tap-v2/.test(tx)&&/bpm: 75/.test(tx)&&/bpm: 80/.test(tx)&&/75 → 80/.test(tx);}));
+ const iv=await d.evaluate(()=>[...document.querySelectorAll('#individual p')].map(x=>x.textContent));
+ ok('Individual Progress: one BPM series per protocol: tap-v2 75 → 80 (the partial session does not replace 80), comfort 62 → 66, never mixed ('+iv.join(' | ')+')',iv.some(x=>/Reaction Speed · tap-v2: 75 → 80$/.test(x))&&iv.some(x=>/Reaction Speed · comfort: 62 → 66$/.test(x))&&!iv.some(x=>/66 → 75|62 → 66 → 75/.test(x)));
+ ok('Individual Progress table keeps tap-v2 and comfort as separate rows',await d.evaluate(()=>{const rs=[...document.querySelectorAll('#individual table tr')].map(r=>r.textContent);return rs.some(x=>/tap-v2/.test(x))&&rs.some(x=>/comfort/.test(x))}));
  ok('no page errors',errs.length===0);
  await browser.close();server.close();await db.end();console.log('PASS '+pass);
 })().catch(e=>{console.error('✘ '+e.message);process.exit(1);});
