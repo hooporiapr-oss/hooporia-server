@@ -46,7 +46,7 @@ let pass=0;const ok=(n,c)=>{assert.ok(c,n);pass++;console.log('✔ '+n);};
  let {ctx,p}=await signIn('staff@a','pw-staff',devices['iPad (gen 7)']);
  ok('facilitator signs in and sees the three tabs',await p.evaluate(()=>!document.getElementById('app').hidden&&document.querySelectorAll('.tabs [role=tab]').length===3));
  ok('Spanish first',await p.evaluate(()=>document.documentElement.lang==='es-PR'&&/Sesión de hoy/.test(document.querySelector('.tabs').textContent)));
- ok('today plan built from available activities (Conga Party flagship)',await p.evaluate(()=>document.querySelectorAll('#plan .plan').length>=2&&/Conga Party/.test(document.getElementById('plan').textContent)));
+ ok('today plan built from available activities (La Isla · Recuerda flagship)',await p.evaluate(()=>document.querySelectorAll('#plan .plan').length>=2&&/La Isla · Recuerda/.test(document.getElementById('plan').textContent)&&!/Conga Party/.test(document.getElementById('plan').textContent)));
  ok('no management or settings for a facilitator',await p.evaluate(()=>document.getElementById('mgmt').hidden&&document.getElementById('settings').hidden));
  await p.evaluate(n=>{window.__avail=n},catalog.activities.filter(a=>a.available).length);await p.click('[data-tab=library]');ok('library shows only verified activities by category',await p.evaluate(()=>{const cards=[...document.querySelectorAll('#library .act h3')].map(h=>h.textContent);return cards.length===window.__avail&&cards.includes('Conga Party');}));
  await p.click('#language');ok('English toggle and remembered',await p.evaluate(()=>document.documentElement.lang==='en'&&/Today's session/.test(document.querySelector('.tabs').textContent)&&localStorage.getItem('ritnomeLang')==='en'));await p.click('#language');

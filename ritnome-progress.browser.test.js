@@ -83,6 +83,7 @@ let pass=0;const ok=(n,c)=>{assert.ok(c,n);pass++;console.log('✔ '+n);};
  ok('no request to any other host',other.length===0);
  await p.close();
  // Encadena at the same station: the measured rhythm sets the playback tempo only on explicit request, only for the selected participant
+ catalog.byKey.get('encadena').available=true;   // retired 2026-11-29; its integration stays verified for historical records
  {const ec=(await launch('encadena')).split('#rl=')[1];const z=await ctx.newPage();z.on('pageerror',e=>errs.push(e.message));await z.goto('https://ritnome.com/encadena.html#rl='+ec);await z.waitForTimeout(1500);
   await z.click('.ri-overlay .ri-go');await z.waitForTimeout(400);await z.click('.ri-overlay button[data-h] >> nth=0');await z.waitForTimeout(700);
   ok('Encadena opens at 60 BPM chosen by the facilitator, nothing fetched yet',await z.evaluate(()=>ENC.tempo().value===60&&ENC.tempo().source==='facilitator'&&!document.querySelector('.rm-use').hidden));

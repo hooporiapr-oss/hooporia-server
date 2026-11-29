@@ -60,7 +60,7 @@ let pass=0;const ok=(n,c)=>{assert.ok(c,n);pass++;console.log('✔ '+n);};
  await p.goto(`${SERVICE}/journey?handle=${H1}&from=${from}&to=${to}`);await p.waitForTimeout(1500);
  const sm=await p.evaluate(()=>({pages:document.querySelectorAll('.page').length,tables:document.querySelectorAll('.page table').length,motto:document.querySelector('.motto')?.textContent,pf:document.querySelector('.pf').textContent,csvHidden:document.getElementById('csv').classList.contains('hidden'),tiles:[...document.querySelectorAll('.hero .kpi span')].map(x=>x.textContent)}));
  ok('Personal Summary: exactly one page, no tables, CSV hidden',sm.pages===1&&sm.tables===0&&sm.csvHidden);
- ok('philosophy statement is prominent on the summary',sm.motto==='Cada persona tiene su propio ritmo. Cada participación cuenta.');
+ ok('philosophy statement is prominent on the summary',sm.motto==='Recreación con sabor boricua. Cada participación cuenta.');
  ok('summary footer carries the full scope: pseudonymous, facility-controlled sharing, group tempo never attributed, not better or worse, not therapy',/control(a)? con quién se comparte/.test(sm.pf)&&/nunca se atribuye a la persona/.test(sm.pf)&&/no es mejor ni peor/.test(sm.pf)&&/no tratamiento médico ni terapia/.test(sm.pf)&&/Resumen personal/.test(sm.pf));
  ok('recorded individual minutes shown as a tile when available',sm.tiles.includes('Minutos de recreación registrados'));
  await p.goto(`${SERVICE}/journey?handle=${H1}&from=${from}&to=${to}&view=detailed`);await p.waitForTimeout(1500);

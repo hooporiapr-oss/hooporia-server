@@ -1,17 +1,19 @@
-// Catalog retirement (2026-11-29): exactly the seven approved experiences are offered; retired and paused definitions are kept,
-// so reports and Mi Trayectoria still read their names and categories. No athlete origin is offered or launchable.
+// Catalog (2026-11-29 product direction): exactly the La Isla experiences and LeLoLai Letras are offered; every retired and paused
+// definition is kept, so reports and Mi Trayectoria still read their names and categories. No athlete origin is offered or launchable.
 'use strict';
-const assert=require('node:assert/strict');
 const catalog=require('./ritnome-activity-catalog');
 let pass=0,fail=0;const ok=(c,n)=>{if(c){pass++;console.log('✔ '+n)}else{fail++;console.log('✘ FAIL '+n)}};
-const SEVEN=['conga-party','lelolai-letras','la-marquesina','solitario-boricua','la-isla','reaction-speed','encadena'];
-const RETIRED=['swipe-it','reactific','recall','recognition','replay','the-fortress','the-reset'],PAUSED=['zona','zona-roja'];
+const ACTIVE=['isla-recuerda','isla-repite','isla-reconoce','isla-encadena','lelolai-letras'];
+const RETIRED=['conga-party','la-marquesina','solitario-boricua','la-isla','reaction-speed','encadena','swipe-it','reactific','recall','recognition','replay','the-fortress','the-reset'],PAUSED=['zona','zona-roja'];
 const on=catalog.activities.filter(a=>a.available).map(a=>a.key);
-ok(on.length===7&&SEVEN.every(k=>on.includes(k)),'exactly the seven approved experiences are available');
+ok(on.length===5&&ACTIVE.every(k=>on.includes(k)),'exactly the four La Isla experiences and LeLoLai Letras are available');
 ok(on.every(k=>catalog.byKey.get(k).origin==='https://ritnome.com'),'every available experience is a Ritnome page (no athlete origin offered)');
-ok(RETIRED.every(k=>{const a=catalog.byKey.get(k);return a&&a.available===false&&a.retired===true}),'the seven retired activities are unavailable and marked retired');
+ok(['isla-recuerda','isla-repite','isla-reconoce','isla-encadena'].every(k=>{const a=catalog.byKey.get(k);return a.path==='/isla-juegos.html?modo='+k.slice(5)&&a.category==='art'}),'La Isla experiences launch the shared page in their own mode, category art');
+ok(catalog.activities.filter(a=>a.flagship).map(a=>a.key).join()==='isla-recuerda','one flagship: La Isla · Recuerda (Today\'s Session warm-up)');
+ok(RETIRED.every(k=>{const a=catalog.byKey.get(k);return a&&a.available===false&&a.retired===true}),'the thirteen retired activities are unavailable and marked retired');
 ok(PAUSED.every(k=>{const a=catalog.byKey.get(k);return a&&a.available===false&&!a.retired}),'Zona and Zona Roja stay paused (not retired)');
-ok(catalog.activities.length===16&&new Set(catalog.activities.map(a=>a.key)).size===16,'no activity definition was deleted (16 kept)');
+ok(catalog.activities.length===20&&new Set(catalog.activities.map(a=>a.key)).size===20,'no activity definition was deleted (16 kept, 4 added)');
 ok(RETIRED.concat(PAUSED).every(k=>{const a=catalog.byKey.get(k);return a.es&&a.en&&a.category&&a.origin&&a.path}),'retired and paused definitions keep name, category, origin and path (history stays readable)');
-ok(Object.keys(catalog.categories).join()==='rhythm,recreation,reaction,memory','report category keys unchanged (past reports do not regroup)');
+ok(catalog.byKey.get('encadena').es==='Encadena (congas)'&&catalog.byKey.get('isla-encadena').es==='La Isla · Encadena','the original conga Encadena is named apart from the new artwork Encadena in past reports');
+ok(Object.keys(catalog.categories).join()==='rhythm,recreation,reaction,memory,art','report category keys unchanged, art appended (past reports do not regroup)');
 console.log('Catalog retirement: PASS '+pass+' / FAIL '+fail);process.exit(fail?1:0);
