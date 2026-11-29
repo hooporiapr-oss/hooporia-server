@@ -44,7 +44,7 @@ let pass=0;const ok=(n,c)=>{assert.ok(c,n);pass++;console.log('✔ '+n);};
  // facilitator may read the record (facility scoped)
  await p.goto(SERVICE+'/desk');await p.fill('#email','staff@a');await p.fill('#password','pw');await p.click('#form button[type=submit]');await p.waitForTimeout(900);
  ok('desk links to the program record',await p.evaluate(()=>!!document.getElementById('recordLink2')));
- const from=`${ym}-01`,to=day(dnum);
+ const from=`${ym}-01`,to=day(Math.max(dnum,Number(String(todayPR).slice(8,10))||dnum));   // month to date, like the executive report (seeded days stay ≤ 28)
  await p.goto(`${SERVICE}/record?from=${from}&to=${to}`);await p.waitForTimeout(1500);
  const st=await p.evaluate(()=>({pages:document.querySelectorAll('.page').length,txt:document.getElementById('pages').textContent,fac:document.querySelector('.fac').textContent,footers:[...document.querySelectorAll('.pf')].map(x=>x.textContent),sess:document.querySelectorAll('tr.sess').length,acts:document.querySelectorAll('tr.act').length,lang:document.documentElement.lang}));
  ok('record renders for the facilitator with the facility name, Spanish first',st.fac==='Residencia Prueba (ficticia)'&&st.lang==='es-PR');
