@@ -88,7 +88,8 @@ function createReporting({base,auth,priceId,livemode,secureCookies=true,now=()=>
   const hdr=req.headers?.authorization;if(typeof hdr!=='string'||!/^Bearer [A-Za-z0-9_-]{40,48}$/.test(hdr))throw fail(401,'token');
   const handle=String(req.body?.handle||'');if(!uuid.test(handle))throw fail(400,'invalid');
   const rows=await rpc('ritnome_rep_token_personal_bpm',{p_token_hash:sha(hdr.slice(7)),p_origin:origin,p_price:priceId,p_handle:handle});const x=Array.isArray(rows)?rows[0]:rows;
-  res.status(200).json({ok:true,bpm:x&&x.bpm!=null?Math.round(Number(x.bpm)):null,recorded_at:x?x.recorded_at:null,source:'reaction-speed:tap-v2'});
+  if(!x||x.ok!==true)throw fail(401,'denied');
+  res.status(200).json({ok:true,bpm:x.bpm!=null?Math.round(Number(x.bpm)):null,recorded_at:x.bpm!=null?x.recorded_at:null,source:'reaction-speed:tap-v2'});
  });
  h.report=wrap(async(req,res)=>{
   const origin=cors(req,res);if(!origin)throw fail(403,'origin');
