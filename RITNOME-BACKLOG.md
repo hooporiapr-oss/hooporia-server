@@ -1,0 +1,23 @@
+# Ritnome technical backlog
+
+Items found during the game-by-game review. They are recorded here and are not part of any release until approved.
+
+## Open
+
+### B1 — Swipe It reports a response-speed average as personal BPM
+- Found: Game 07 audit, 2026-11-28.
+- The shared athletes' page (vreaction.com/vr-swipe-it.html) is launched from the desk. In institutional mode the Ritnome connection reads `#endHits`, which holds the BPM of the average hit-response time. That value is reported as `personal_bpm`, under setting `bpm<tempo>`.
+- Why it matters: it is a response-speed average measured while playing at a facilitator-set tempo. It is not comparable with Reaction Speed (tap protocol 2, median) and should not be presented as a measured personal rhythm.
+- Isolation: no athlete-database writes found (its save and history calls are guarded).
+- Proposed: review in Swipe It's own game cycle (Ritnome-owned page or corrected reporting). Do not change the athletes' page.
+
+### B2 — The Fortress can read the athletes' standings in institutional mode
+- Found: Game 07 audit, 2026-11-28.
+- hooporia.mobi/001-fortress.html blocks writes in institutional mode (`recordScoreToStandings` returns early). `renderStandings` / `fetchStandings`, however, can still GET the athletes' Fortress standings from the shared athlete database if the standings view is opened.
+- Risk: low (read-only, only on that view). It still breaks the rule that institutional sessions never contact the athlete database.
+- Proposed: review in The Fortress's own game cycle. Do not change the athletes' page.
+
+## Temporary suspensions (Ritnome catalog only)
+- Zona — paused 2026-11-28; Ritnome-owned ritnome.com/zona.html is a candidate (Game 07, on hold).
+- Zona Roja — paused 2026-11-28 (athlete-database writes; score reported as BPM). Review: Game 08.
+- Encadena — paused 2026-11-28 (same defects). Being replaced by the Ritnome-owned ritnome.com/encadena.html (Encadena: Memoria y Ritmo).

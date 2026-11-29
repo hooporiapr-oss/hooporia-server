@@ -59,6 +59,8 @@
  api.checkpoint=function(p){if(!started||ended)return false;lastCheckpoint=Date.now();return enqueue('checkpoint',merged(p));};
  api.handle=null;api.handles=[];
  api.progress=function(p){if(!started||ended||!api.handlesEnabled||!api.handle)return false;var q=clean(p,true);q.handle_id=api.handle;return enqueue('progress',q);};
+ // explicit request only: the selected participant's latest valid measured personal rhythm (never another participant's, never stored here)
+ api.personalBpm=function(){if(!token||ended||!api.handlesEnabled||!api.handle)return Promise.resolve(null);var h=api.handle;return post('/reporting/personal-bpm',{handle:h}).then(function(r){return r.ok?r.json():null}).then(function(j){return j&&typeof j.bpm==='number'&&api.handle===h?{bpm:j.bpm,at:j.recorded_at,handle:h}:null}).catch(function(){return null});};
  api.pickHandle=function(){if(!api.handlesEnabled||!api.handles.length)return false;askHandle(function(){});return true;};
  api.end=function(p){if(!started||ended)return false;var ok=enqueue('end',merged(p));ended=true;api.active=false;api.mode='finished';if(banner){banner.querySelector('button').disabled=true;banner.firstChild.textContent=t('ready')+' ✓';}emit('finished',{});return ok;};
  function clean(p,prog){p=p||{};var out={};['participations','interactions','headcount','group_bpm','levels','games_completed'].forEach(function(k){if(typeof p[k]==='number'&&isFinite(p[k]))out[k]=Math.max(0,Math.round(p[k]));});
