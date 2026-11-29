@@ -7,7 +7,7 @@ const activities=[
  {key:'la-marquesina',es:'La Marquesina (dominó)',en:'La Marquesina (dominoes)',category:'recreation',origin:'https://ritnome.com',path:'/recreation-domino.html',mode:'group',seated:true,minutes:15,available:true},
  {key:'solitario-boricua',es:'Solitario Boricua',en:'Boricua Solitaire',category:'recreation',origin:'https://ritnome.com',path:'/recreation-solitario.html',mode:'individual',seated:true,minutes:10,available:true},
  {key:'la-isla',es:'La Isla (rompecabezas)',en:'La Isla (puzzles)',category:'recreation',origin:'https://ritnome.com',path:'/recreation-isla.html',mode:'individual',seated:true,minutes:10,available:true},
- {key:'reaction-speed',es:'Reaction Speed',en:'Reaction Speed',category:'reaction',origin:'https://vreaction.com',path:'/vr-reaction-speed.html',mode:'individual',seated:true,minutes:5,available:true},
+ {key:'reaction-speed',es:'Reaction Speed',en:'Reaction Speed',category:'reaction',origin:'https://ritnome.com',path:'/reaction-speed.html',mode:'individual',seated:true,minutes:5,available:true},
  {key:'zona',es:'Zona',en:'Zona',category:'reaction',origin:'https://vreaction.com',path:'/vr-zona.html',mode:'individual',seated:true,minutes:5,available:true},
  {key:'zona-roja',es:'Zona Roja',en:'Zona Roja',category:'reaction',origin:'https://vreaction.com',path:'/vr-zona-roja.html',mode:'individual',seated:true,minutes:5,available:true},
  {key:'swipe-it',es:'Swipe It',en:'Swipe It',category:'reaction',origin:'https://vreaction.com',path:'/vr-swipe-it.html',mode:'individual',seated:true,minutes:5,available:true},
