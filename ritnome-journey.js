@@ -114,13 +114,13 @@ function render(){document.documentElement.lang=lang==='es'?'es-PR':'en';documen
  $('csv').classList.toggle('hidden',VIEW!=='detailed'||!(d.history||[]).length);
  paginate(d,blocks,firstN);}
 // ---- explicitly fictional sample
-function sample(from,to){const cat={'conga-party':{es:'Conga Party',en:'Conga Party',category:'rhythm'},'la-marquesina':{es:'La Marquesina (dominó)',en:'La Marquesina (dominoes)',category:'recreation'},'recall':{es:'Recall',en:'Recall',category:'memory'},'reaction-speed':{es:'Reaction Speed',en:'Reaction Speed',category:'reaction'},'lelolai-letras':{es:'LeLoLai Letras',en:'LeLoLai Letras',category:'recreation'}};
+function sample(from,to){const cat={'conga-party':{es:'Conga Party',en:'Conga Party',category:'rhythm'},'la-marquesina':{es:'La Marquesina (dominó)',en:'La Marquesina (dominoes)',category:'recreation'},'encadena':{es:'Encadena',en:'Encadena',category:'rhythm'},'reaction-speed':{es:'Reaction Speed',en:'Reaction Speed',category:'reaction'},'lelolai-letras':{es:'LeLoLai Letras',en:'LeLoLai Letras',category:'recreation'}};
  const hist=[],tempo=[];let d=new Date(from+'T14:00:00Z');const end=new Date(to+'T00:00:00Z');let k=0;const sess=new Set();const days=new Set();
  while(d<=end){const dow=d.getUTCDay();if(dow>=1&&dow<=5&&k%7!==2&&k%7!==5){const day=d.toISOString().slice(0,10);days.add(day);sess.add(day+'a');
    const cb=[86,88,84,90,92,88,94,90,92,96,90,94][k%12];hist.push({at:new Date(d.getTime()).toISOString(),day,activity:'conga-party',setting:'default',mode:'group',minutes:5,bpm:null,activity_bpm:cb,result:{completed:1}});
    if(k%3===0){const rb=[62,60,66,64,68,66,70,66][Math.floor(k/3)%8];hist.push({at:new Date(d.getTime()+600000).toISOString(),day,activity:'reaction-speed',setting:'comfort',mode:'individual',minutes:5,bpm:rb,activity_bpm:null,result:{bpm:rb}});tempo.push({at:new Date(d.getTime()+600000).toISOString(),day,activity:'reaction-speed',setting:'comfort',bpm:rb});}
    if(k>=40&&k%4===0){const rb=[72,70,74,76,74][Math.floor(k/4)%5];hist.push({at:new Date(d.getTime()+660000).toISOString(),day,activity:'reaction-speed',setting:'default',mode:'individual',minutes:5,bpm:rb,activity_bpm:null,result:{bpm:rb}});tempo.push({at:new Date(d.getTime()+660000).toISOString(),day,activity:'reaction-speed',setting:'default',bpm:rb});}
-   if(k%2===1)hist.push({at:new Date(d.getTime()+1200000).toISOString(),day,activity:'recall',setting:'default',mode:'individual',minutes:5,bpm:null,result:{level:Math.min(6,2+Math.floor(k/6))}});
+   if(k%2===1)hist.push({at:new Date(d.getTime()+1200000).toISOString(),day,activity:'encadena',setting:'default',mode:'individual',minutes:5,bpm:null,result:{level:Math.min(6,2+Math.floor(k/6))}});
    if(k%4===2)hist.push({at:new Date(d.getTime()+900000).toISOString(),day,activity:'la-marquesina',setting:'default',mode:'group',minutes:10,bpm:null,result:{completed:1}});
    if(k>=18&&k%5===3)hist.push({at:new Date(d.getTime()+1500000).toISOString(),day,activity:'lelolai-letras',setting:'default',mode:'individual',minutes:8,bpm:null,result:{completed:1}});}
   k++;d.setUTCDate(d.getUTCDate()+1);}
