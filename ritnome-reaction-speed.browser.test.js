@@ -86,7 +86,7 @@ const FAST={foreMin:400,foreMax:700,feedback:250};
    expl:document.getElementById('resExpl').textContent,shown:!document.getElementById('result').hidden,partial:!document.getElementById('resPartial').hidden,rows:document.querySelectorAll('#resRounds div').length,body:document.body.innerText}));
   const med=[...r.valid].sort((a,b)=>a-b)[2];
   ok(r.res.status==='complete'&&r.res.median===med&&r.res.bpm===Math.round(60000/med),'result uses the median valid response ('+med+' ms → '+r.res.bpm+' BPM), not the average');
-  ok(r.shown&&!r.partial&&r.big===String(r.res.bpm)&&r.rt==='Tiempo de respuesta típico: '+(med/1000).toFixed(2)+' s'&&r.rows===5,'results show BPM with the typical response time in seconds and all 5 rounds');
+  ok(r.shown&&!r.partial&&r.big===String(r.res.bpm)&&r.rt==='Tiempo de respuesta típico: '+(med/1000).toFixed(2)+'\u00a0s'&&r.rows===5,'results show BPM with the typical response time in seconds and all 5 rounds');
   ok(/típico/.test(r.body)&&!/promedio/i.test(r.body)&&/mediana/.test(r.expl)&&/60 000/.test(r.expl),'wording: "típico" and median formula, never "promedio"');
   ok(!/salud mental|diagn|terap|clínic|médic|cerebr|cognitiv|deterioro/i.test(r.body)&&/no es una medida de salud/.test(r.expl),'no clinical, diagnostic or medical claims (explicitly not a health measure)');
   let c=await calls(p);

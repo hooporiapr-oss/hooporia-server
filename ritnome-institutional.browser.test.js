@@ -47,7 +47,6 @@ let pass=0;const ok=(n,c)=>{assert.ok(c,n);pass++;console.log('✔ '+n);};
   if(u.origin==='https://institutional.ritnome.com'){if(u.pathname==='/ritnome-institutional.js')return rt.fulfill({path:path.join(__dirname,'ritnome-institutional.js'),contentType:'application/javascript'});
    if(block&&u.pathname==='/reporting/report'){calls.blocked=(calls.blocked||0)+1;return rt.abort('internetdisconnected');}
    calls.inst++;const resp=await rt.fetch({url:SERVICE+u.pathname+u.search});return rt.fulfill({response:resp});}
-  if(/^fonts\.(googleapis|gstatic)\.com$/.test(u.host))return rt.abort();   // Ritnome typography (DM Serif Display, Instrument Sans), same as Reaction Speed and Encadena; anything else is still counted
   calls.other.push(u.href);return rt.abort();});
  const errs=[];
  // A) no launch code: nothing institutional happens
