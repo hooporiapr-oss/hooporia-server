@@ -8,7 +8,7 @@ const activities=[
  {key:'solitario-boricua',es:'Solitario Boricua',en:'Boricua Solitaire',category:'recreation',origin:'https://ritnome.com',path:'/recreation-solitario.html',mode:'individual',seated:true,minutes:10,available:true},
  {key:'la-isla',es:'La Isla (rompecabezas)',en:'La Isla (puzzles)',category:'recreation',origin:'https://ritnome.com',path:'/recreation-isla.html',mode:'individual',seated:true,minutes:10,available:true},
  {key:'reaction-speed',es:'Reaction Speed',en:'Reaction Speed',category:'reaction',origin:'https://ritnome.com',path:'/reaction-speed.html',mode:'individual',seated:true,minutes:5,available:true},
- {key:'zona',es:'Zona',en:'Zona',category:'reaction',origin:'https://vreaction.com',path:'/vr-zona.html',mode:'individual',seated:true,minutes:5,available:false},   // paused 2026-11-28: the athletes' page wrote to the athlete database and reported the score as BPM; Ritnome-owned zona.html replaces it
+ {key:'zona',es:'Zona',en:'Zona',category:'reaction',origin:'https://ritnome.com',path:'/zona.html',mode:'individual',seated:true,minutes:5,available:true},
  {key:'zona-roja',es:'Zona Roja',en:'Zona Roja',category:'reaction',origin:'https://vreaction.com',path:'/vr-zona-roja.html',mode:'individual',seated:true,minutes:5,available:true},
  {key:'swipe-it',es:'Swipe It',en:'Swipe It',category:'reaction',origin:'https://vreaction.com',path:'/vr-swipe-it.html',mode:'individual',seated:true,minutes:5,available:true},
  {key:'reactific',es:'Reactific',en:'Reactific',category:'reaction',origin:'https://vreaction.com',path:'/vr-reactific.html',mode:'individual',seated:true,minutes:5,available:true},

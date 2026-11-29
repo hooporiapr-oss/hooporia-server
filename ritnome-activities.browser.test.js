@@ -33,9 +33,15 @@ const GATE={
  'recognition':{athleteMode:async p=>{await p.goto('https://hooporia.mobi/003-recognition.html');},
   inst:async p=>({nameHidden:await p.evaluate(()=>location.pathname==='/003-recognition.html'),preset:true,hub:await p.evaluate(()=>[...document.querySelectorAll('a[href]')].every(a=>!/fortress-mobile-hub|index\.html/.test(a.getAttribute('href'))))}),
   finishGame:async p=>{await p.evaluate(()=>{HM_FIN.show({level:3,stats:'Nivel 3',again:function(){}});});}},
- 'zona':{athleteMode:async p=>{await p.goto('https://vreaction.com/vr-zona.html');},
-  inst:async p=>({nameHidden:await p.isHidden('#playerNameInputMain'),preset:await p.evaluate(()=>!document.getElementById('startBtn').disabled&&document.getElementById('bpmInput').value==='60'),hub:await p.evaluate(()=>[...document.querySelectorAll('a')].some(a=>/institutional\.ritnome\.com\/desk/.test(a.href)))}),
-  finishGame:async p=>{await p.evaluate(()=>{document.getElementById('endBig').textContent='7/10';document.getElementById('end').hidden=false;});}},
+ 'zona':{athleteMode:async p=>{await p.goto('https://ritnome.com/zona.html');},
+  inst:async p=>({nameHidden:await p.evaluate(()=>!document.querySelector('input[type=text]')),preset:await p.evaluate(()=>ZONA.tempo().value===60&&document.querySelector('[data-m="own"]').getAttribute('aria-pressed')==='true'),hub:await p.evaluate(()=>![...document.querySelectorAll('a[href]')].some(a=>/vreaction|mobile-hub|reaction-velocity/.test(a.href)))}),
+  finishGame:async p=>{await p.click('#startBtn');   // practice + 10 targets at the participant's own pace, real touches
+   for(let i=0;i<14&&await p.evaluate(()=>ZONA.state().state!=='done');i++){
+    await p.waitForFunction(()=>{const g=ZONA.state();return g.state==='done'||g.state==='rest'||!!document.querySelector('#board .zone.on')},null,{timeout:15000});
+    if(await p.evaluate(()=>ZONA.state().state==='done'))break;
+    if(await p.evaluate(()=>ZONA.state().state==='rest')){await p.click('#restGo');continue;}
+    const b=await p.locator('#board .zone.on').boundingBox();await p.mouse.click(b.x+b.width/2,b.y+b.height/2);
+    await p.waitForFunction(()=>!document.querySelector('#board .zone.on')||ZONA.state().state==='done',null,{timeout:5000});}}},
  'zona-roja':{athleteMode:async p=>{await p.goto('https://vreaction.com/vr-zona-roja.html');},
   inst:async p=>({nameHidden:await p.isHidden('#playerNameInputMain'),preset:await p.evaluate(()=>!document.getElementById('startBtn').disabled&&document.getElementById('bpmInput').value==='60'),hub:await p.evaluate(()=>[...document.querySelectorAll('a')].some(a=>/institutional\.ritnome\.com\/desk/.test(a.href)))}),
   finishGame:async p=>{await p.evaluate(()=>{document.getElementById('endBig').textContent='7/10';document.getElementById('end').hidden=false;});}},
