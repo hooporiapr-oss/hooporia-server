@@ -41,7 +41,7 @@ let pass=0;const ok=(n,c)=>{assert.ok(c,n);pass++;console.log('✔ '+n);};
  const launch=async a=>(await call('/reporting/launch',{activity:a})).url;
  const browser=await chromium.launch();const errs=[];
  const ctx=await browser.newContext({...devices['iPad (gen 7)'],deviceScaleFactor:1});const other=[];
- await ctx.addInitScript(()=>{window.RS_TEST_TIMING={foreMin:300,foreMax:500,feedback:200}});
+ await ctx.addInitScript(()=>{window.RS_TEST_TIMING={foreMin:300,foreMax:500,feedback:200};window.ENC_TEST_TIMING={gap:200,lead:150}});
  // one full measurement: practice + 5 rounds, each touch `ms` after the circle's onset
  const measure=async(p,ms)=>{if(await p.evaluate(()=>!document.getElementById('result').hidden))await p.click('#againBtn');if(await p.evaluate(()=>!document.getElementById('intro').hidden))await p.click('#startBtn');
   for(let i=0;i<8&&await p.evaluate(()=>RS.state().state!=='done');i++){await p.waitForFunction(()=>{const a=RS.state();return a.state==='done'||a.state==='rest'||(a.state==='live'&&a.onset!==null)});
@@ -82,13 +82,37 @@ let pass=0;const ok=(n,c)=>{assert.ok(c,n);pass++;console.log('✔ '+n);};
  ok('facility run still counts 3 games',(await db.query(`SELECT max((payload->>'games_completed')::int) g FROM public.ritnome_activity_event`)).rows[0].g===3);
  ok('no request to any other host',other.length===0);
  await p.close();
+ // Encadena at the same station: the measured rhythm sets the playback tempo only on explicit request, only for the selected participant
+ {const ec=(await launch('encadena')).split('#rl=')[1];const z=await ctx.newPage();z.on('pageerror',e=>errs.push(e.message));await z.goto('https://ritnome.com/encadena.html#rl='+ec);await z.waitForTimeout(1500);
+  await z.click('.ri-overlay .ri-go');await z.waitForTimeout(400);await z.click('.ri-overlay button[data-h] >> nth=0');await z.waitForTimeout(700);
+  ok('Encadena opens at 60 BPM chosen by the facilitator, nothing fetched yet',await z.evaluate(()=>ENC.tempo().value===60&&ENC.tempo().source==='facilitator'&&!document.querySelector('.rm-use').hidden));
+  await z.click('.rm-use');await z.waitForFunction(()=>ENC.tempo().source==='measured'||/aún no/.test(document.querySelector('.rm-disc').textContent));
+  ok('participant 1: explicit request returns the latest VALID measured rhythm (80, not the partial session)',await z.evaluate(()=>ENC.tempo().value===80&&ENC.tempo().measured===80));
+  await z.click('.ri-banner .ri-who');await z.waitForTimeout(300);await z.click('.ri-overlay button[data-h] >> nth=1');await z.waitForTimeout(400);
+  ok('participant changed: participant 1\'s rhythm is dropped (60, facilitator)',await z.evaluate(()=>ENC.tempo().value===60&&ENC.tempo().measured===null&&/Cambió el participante/.test(document.querySelector('.rm-disc').textContent)));
+  await z.click('.rm-use');await z.waitForFunction(()=>ENC.tempo().source==='measured');
+  ok('participant 2: their own measured rhythm (61)',await z.evaluate(()=>ENC.tempo().value===61));
+  await z.click('#startBtn');
+  for(let i=0;i<12;i++){await z.waitForFunction(()=>{const a=ENC.state();return ['turn','rest'].includes(a.state)||!document.getElementById('result').hidden},null,{timeout:30000});
+   if(!await z.evaluate(()=>document.getElementById('result').hidden))break;
+   if(await z.evaluate(()=>ENC.state().state==='rest')){await z.click('.rm-ov .rm-go');continue;}
+   await z.evaluate(()=>ENC.state().seq.slice().forEach(k=>document.querySelectorAll('.drum')[k].dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerType:'touch'}))));}
+  await z.waitForTimeout(900);
+  const zr=(await db.query(`SELECT handle_id,setting,personal_bpm,result FROM public.ritnome_participant_progress WHERE activity_key='encadena'`)).rows;
+  ok('Encadena progress: one row for participant 2, setting encadena-libre-v1, tempo 61 from the measured rhythm, 5 rounds, NO personal BPM',zr.length===1&&zr[0].handle_id===hs[1].handle_id&&zr[0].setting==='encadena-libre-v1'&&zr[0].personal_bpm===null&&zr[0].result.tempo===61&&zr[0].result.tempo_source==='measured'&&zr[0].result.status==='complete'&&zr[0].result.rounds_completed===5);
+  const ev=(await db.query(`SELECT max((e.payload->>'games_completed')::int) g,max((e.payload->>'group_bpm')::int) b FROM public.ritnome_activity_event e JOIN public.ritnome_activity_run r ON r.run_id=e.run_id WHERE r.activity_key='encadena'`)).rows[0];
+  ok('Encadena run: one completed game, playback tempo 61 recorded as the activity tempo (not personal)',ev.g===1&&ev.b===61);
+  const rs=(await db.query(`SELECT count(*)::int n FROM public.ritnome_participant_progress WHERE activity_key='reaction-speed' AND personal_bpm IS NOT NULL`)).rows[0].n;
+  ok('Reaction Speed measurements untouched by Encadena (3 valid rows)',rs===3);
+  ok('no request to any other host during Encadena',other.length===0);
+  await z.close();}
  // earlier protocol (vreaction swipe/average, setting "comfort") for the same participant: must stay a separate series
  {const run=(await db.query(`SELECT run_id FROM public.ritnome_participant_progress LIMIT 1`)).rows[0].run_id;
   await db.query(`INSERT INTO public.ritnome_participant_progress(handle_id,run_id,seq,activity_key,setting,personal_bpm,minutes,result,recorded_at) VALUES ($1,$2,9001,'reaction-speed','comfort',62,5,'{"bpm":62}',now()-interval '3 days'),($1,$2,9002,'reaction-speed','comfort',66,5,'{"bpm":66}',now()-interval '2 days')`,[hs[0].handle_id,run]);}
  // desk: Individual Progress shows the participant's runs, baseline and latest
  const d=await ctx.newPage();d.on('pageerror',e=>errs.push(e.message));await d.goto(SERVICE+'/desk');await d.fill('#email','owner@a');await d.fill('#password','pw');await d.click('#form button[type=submit]');await d.waitForTimeout(900);
  await d.click('[data-tab=progress]');await d.waitForTimeout(600);await d.click('[data-card=journey]');await d.waitForTimeout(300);
- ok('handles table shows labels and one recorded activity each (both played in the same run)',await d.evaluate(()=>{const tds=[...document.querySelectorAll('#handlesTable tr')].slice(1).map(r=>[...r.children].map(c=>c.textContent.trim()));return tds.length===2&&/^[0-9A-F]{6}$/.test(tds[0][0])&&tds[0][2]==='1'&&tds[1][2]==='1';}));
+ ok('handles table shows labels: participant 1 one activity, participant 2 two (Reaction Speed and Encadena)',await d.evaluate(()=>{const tds=[...document.querySelectorAll('#handlesTable tr')].slice(1).map(r=>[...r.children].map(c=>c.textContent.trim()));return tds.length===2&&/^[0-9A-F]{6}$/.test(tds[0][0])&&tds[0][2]==='1'&&tds[1][2]==='2';}));
  await d.click('#handlesTable button[data-view] >> nth=0');await d.waitForTimeout(700);
  const iv=await d.evaluate(()=>[...document.querySelectorAll('#individual p')].map(x=>x.textContent));
  ok('Individual Progress: one BPM series per protocol: tap-v2 75 → 80 (the partial session does not replace 80), comfort 62 → 66, never mixed ('+iv.join(' | ')+')',iv.some(x=>/Reaction Speed · tap-v2: 75 → 80$/.test(x))&&iv.some(x=>/Reaction Speed · comfort: 62 → 66$/.test(x))&&!iv.some(x=>/66 → 75|62 → 66 → 75/.test(x)));

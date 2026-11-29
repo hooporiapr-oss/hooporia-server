@@ -107,10 +107,45 @@ let pass=0;const ok=(name,cond)=>{assert.ok(cond,name);pass++;console.log('✔ '
  r=await api('/reporting/journey?handle='+crypto.randomUUID()+jq,{cookie:cOwner});ok('journey: unknown handle → 404',r.status===404);
  r=await api('/reporting/journey?handle=nope'+jq,{cookie:cOwner});ok('journey: bad handle → 400',r.status===400);
  r=await api('/reporting/journey?handle='+handle+jq,{cookie:cOwner});ok('journey: owner reads own-facility journey (empty)',r.status===200&&r.body.summary.entries===0&&r.body.label===handle.slice(0,6).toUpperCase()&&typeof r.body.available_activities==='number'&&r.body.catalog&&Array.isArray(r.body.history)&&r.body.history_total===0&&r.body.history_limit===2000);
+ // R8 — the selected participant's measured rhythm, read by an activity token (negative authorization first)
+ {const pb=(h,t=token,origin='https://ritnome.com')=>api('/reporting/personal-bpm',{method:'POST',headers:t===null?{}:{Authorization:'Bearer '+t},origin,body:{handle:h}});
+  r=await api('/reporting/handles',{method:'POST',cookie:cOwner});const h2=r.body.handle_id;r=await api('/reporting/handles',{method:'POST',cookie:cOwner});const h3=r.body.handle_id;
+  await api('/reporting/plan',{method:'POST',cookie:cOwnerB,body:{sessions_per_week:3,handles_enabled:true}});r=await api('/reporting/handles',{method:'POST',cookie:cOwnerB});const hB=r.body.handle_id;
+  const ins=(h,seq,setting,bpm,result,ago)=>db.query(`INSERT INTO public.ritnome_participant_progress(handle_id,run_id,seq,activity_key,setting,personal_bpm,minutes,result,recorded_at) VALUES ($1,$2,$3,$4,$5,$6,5,$7::jsonb,now()-($8||' minutes')::interval)`,[h,run,seq,setting==='zona'?'zona':'reaction-speed',setting==='zona'?'zona-4z-ritmo-v1':setting,bpm,JSON.stringify(result),String(ago)]);
+  await ins(handle,9101,'tap-v2',72,{status:'complete'},50);   // valid tap measurement (older)
+  await ins(handle,9102,'tap-v2',null,{status:'partial'},40);   // newer partial: records no BPM
+  await ins(handle,9103,'comfort',90,{bpm:90},30);               // newer legacy swipe/average protocol
+  await ins(handle,9104,'zona',null,{tempo:110},20);             // Zona participation
+  await ins(h2,9105,'comfort',66,{bpm:66},20);await ins(h2,9106,'tap-v2',null,{status:'partial'},10);
+  await ins(h3,9107,'tap-v2',81,{status:'complete'},10);await ins(hB,9108,'tap-v2',70,{status:'complete'},10);
+  r=await pb(handle,null);ok('R8: no token → 401',r.status===401);
+  r=await pb(handle,'not-a-token');ok('R8: malformed token → 401',r.status===401);
+  r=await pb(handle,'x'.repeat(43));ok('R8: unknown token → 401 (no anonymous access)',r.status===401&&r.body.bpm===undefined);
+  r=await pb(handle,token,'https://evil.test');ok('R8: unlisted origin → 403 (no CORS)',r.status===403&&!r.acao);
+  r=await pb(handle,token,'https://vreaction.com');ok('R8: valid token from another listed origin → 401',r.status===401);
+  r=await pb('nope');ok('R8: malformed participant id → 400',r.status===400);
+  r=await pb(handle);ok('R8: own facility participant → latest VALID tap-v2 measurement (72), ignoring the newer partial, legacy and Zona rows',r.status===200&&r.body.bpm===72&&r.body.source==='reaction-speed:tap-v2');
+  r=await pb(h2);ok('R8: participant with only legacy and partial results → no measurement (null)',r.status===200&&r.body.bpm===null&&r.body.recorded_at===null);
+  r=await pb(hB);ok('R8: another facility\'s participant (with a valid measurement) → nothing (no cross-facility access)',r.status===200&&r.body.bpm===null);
+  r=await pb(crypto.randomUUID());ok('R8: unknown participant → nothing',r.status===200&&r.body.bpm===null);
+  r=await pb(h3);ok('R8: active participant → 81',r.body.bpm===81);
+  r=await api('/reporting/handles/retire',{method:'POST',cookie:cOwner,body:{handle_id:h3}});ok('R8 setup: participant retired',r.status===200);
+  r=await pb(h3);ok('R8: retired participant → nothing',r.status===200&&r.body.bpm===null);
+  await api('/reporting/plan',{method:'POST',cookie:cOwner,body:{sessions_per_week:7,handles_enabled:false}});
+  r=await pb(handle);ok('R8: facility with participant handles turned off → 401',r.status===401);
+  await api('/reporting/plan',{method:'POST',cookie:cOwner,body:{sessions_per_week:7,handles_enabled:true}});
+  const before=(await db.query(`SELECT (SELECT count(*) FROM public.ritnome_participant_progress)::int p,(SELECT count(*) FROM public.ritnome_activity_event)::int e,(SELECT count(*) FROM public.ritnome_activity_run)::int r`)).rows[0];
+  for(let i=0;i<3;i++)await pb(handle);
+  const after=(await db.query(`SELECT (SELECT count(*) FROM public.ritnome_participant_progress)::int p,(SELECT count(*) FROM public.ritnome_activity_event)::int e,(SELECT count(*) FROM public.ritnome_activity_run)::int r`)).rows[0];
+  ok('R8: read-only — progress, events and runs unchanged after lookups',JSON.stringify(before)===JSON.stringify(after));
+  const fp=(await db.query(`SELECT p.provolatile v,has_function_privilege('anon',p.oid,'EXECUTE') a,has_function_privilege('authenticated',p.oid,'EXECUTE') u,has_function_privilege('service_role',p.oid,'EXECUTE') s,p.prosecdef d FROM pg_proc p WHERE p.proname='ritnome_rep_token_personal_bpm'`)).rows[0];
+  ok('R8: function is STABLE (cannot write), SECURITY INVOKER, executable by service_role only (not anon, not authenticated)',fp.v==='s'&&!fp.a&&!fp.u&&fp.s&&!fp.d);
+  globalThis.__r8=handle;}
  // session end revokes token immediately
  r=await api('/reporting/session/end',{method:'POST',cookie:cStaff});ok('session end clears cookie',r.status===200&&r.cookie==='ritnome_fs=');
  const run2=crypto.randomUUID();r=await api('/reporting/report',{method:'POST',headers:{Authorization:'Bearer '+token},origin:'https://ritnome.com',body:{run:run2,seq:1,kind:'start',payload:{}}});ok('token of an ended session cannot report → 401',r.status===401);
  r=await api('/reporting/me',{cookie:cStaff});ok('ended session → 401',r.status===401);
+ r=await api('/reporting/personal-bpm',{method:'POST',headers:{Authorization:'Bearer '+token},origin:'https://ritnome.com',body:{handle:globalThis.__r8}});ok('R8: token of an ended facilitator session → 401',r.status===401);
  server.close();await db.query(`DELETE FROM public.ritnome_enrollment WHERE facility_id IN ('facaaaaa-0000-0000-0000-00000000000a','facbbbbb-0000-0000-0000-00000000000b')`).catch(()=>{});await db.end();
  console.log('PASS '+pass);
 })().catch(e=>{console.error('✘ '+e.message);process.exit(1);});

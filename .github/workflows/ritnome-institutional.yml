@@ -72,3 +72,4 @@ jobs:
       - run: RITNOME_BPM_DIR="$PWD/site" node ritnome-solitario.browser.test.js
       - run: RITNOME_BPM_DIR="$PWD/site" node ritnome-isla.browser.test.js
       - run: RITNOME_BPM_DIR="$PWD/site" node ritnome-reaction-speed.browser.test.js
+      - run: RITNOME_BPM_DIR="$PWD/site" node ritnome-encadena.browser.test.js

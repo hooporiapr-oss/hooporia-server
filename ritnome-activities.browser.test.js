@@ -39,9 +39,13 @@ const GATE={
  'zona-roja':{athleteMode:async p=>{await p.goto('https://vreaction.com/vr-zona-roja.html');},
   inst:async p=>({nameHidden:await p.isHidden('#playerNameInputMain'),preset:await p.evaluate(()=>!document.getElementById('startBtn').disabled&&document.getElementById('bpmInput').value==='60'),hub:await p.evaluate(()=>[...document.querySelectorAll('a')].some(a=>/institutional\.ritnome\.com\/desk/.test(a.href)))}),
   finishGame:async p=>{await p.evaluate(()=>{document.getElementById('endBig').textContent='7/10';document.getElementById('end').hidden=false;});}},
- 'encadena':{athleteMode:async p=>{await p.goto('https://vreaction.com/vr-encadena.html');},
-  inst:async p=>({nameHidden:await p.isHidden('#playerNameInputMain'),preset:await p.evaluate(()=>!document.getElementById('startBtn').disabled&&document.getElementById('bpmInput').value==='60'),hub:await p.evaluate(()=>[...document.querySelectorAll('a')].some(a=>/institutional\.ritnome\.com\/desk/.test(a.href)))}),
-  finishGame:async p=>{await p.evaluate(()=>{document.getElementById('endBig').textContent='7/10';document.getElementById('end').hidden=false;});}},
+ 'encadena':{athleteMode:async p=>{await p.goto('https://ritnome.com/encadena.html');},
+  inst:async p=>({nameHidden:await p.evaluate(()=>!document.querySelector('input[type=text]')),preset:await p.evaluate(()=>ENC.tempo().value===60&&document.querySelector('[data-m="free"]').getAttribute('aria-pressed')==='true'),hub:await p.evaluate(()=>![...document.querySelectorAll('a[href]')].some(a=>/vreaction|mobile-hub|reaction-velocity/.test(a.href)))}),
+  finishGame:async p=>{for(let i=0;i<12;i++)await p.click('.rm-up');await p.click('#startBtn');   // practice + 5 rounds, real drum touches
+   for(let i=0;i<12;i++){await p.waitForFunction(()=>{const a=ENC.state();return ['turn','rest'].includes(a.state)||!document.getElementById('result').hidden},null,{timeout:20000});
+    if(!await p.evaluate(()=>document.getElementById('result').hidden))break;
+    if(await p.evaluate(()=>ENC.state().state==='rest')){await p.click('.rm-ov .rm-go');continue;}
+    for(const k of await p.evaluate(()=>ENC.state().seq.slice())){const b=await p.locator('.drum').nth(k).boundingBox();await p.mouse.click(b.x+b.width/2,b.y+b.height/2);}}}},
  'replay':{athleteMode:async p=>{await p.goto('https://hooporia.mobi/004-replay.html');},
   inst:async p=>({nameHidden:await p.evaluate(()=>location.pathname==='/004-replay.html'),preset:true,hub:await p.evaluate(()=>[...document.querySelectorAll('a[href]')].every(a=>!/fortress-mobile-hub|index\.html/.test(a.getAttribute('href'))))}),
   finishGame:async p=>{await p.evaluate(()=>{HM_FIN.show({level:4,stats:'Nivel 4',again:function(){}});});}},

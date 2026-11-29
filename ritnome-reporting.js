@@ -82,6 +82,15 @@ function createReporting({base,auth,priceId,livemode,secureCookies=true,now=()=>
   if(x.handles_enabled===true){const hs=await rpc('ritnome_rep_token_handles',{p_token_hash:sha(token),p_origin:origin,p_price:priceId});handles=(Array.isArray(hs)?hs:[]).map(h=>({id:h.handle_id,label:label(h.handle_id)}));}
   res.status(200).json({ok:true,token,activity:x.activity_key,expires_at:x.expires_at,handles_enabled:x.handles_enabled===true,language:x.language,handles});
  });
+ // The station's selected participant: latest valid measured personal rhythm (Reaction Speed, tap protocol 2). Read-only, on request.
+ h.personalBpm=wrap(async(req,res)=>{
+  const origin=cors(req,res);if(!origin)throw fail(403,'origin');
+  const hdr=req.headers?.authorization;if(typeof hdr!=='string'||!/^Bearer [A-Za-z0-9_-]{40,48}$/.test(hdr))throw fail(401,'token');
+  const handle=String(req.body?.handle||'');if(!uuid.test(handle))throw fail(400,'invalid');
+  const rows=await rpc('ritnome_rep_token_personal_bpm',{p_token_hash:sha(hdr.slice(7)),p_origin:origin,p_price:priceId,p_handle:handle});const x=Array.isArray(rows)?rows[0]:rows;
+  if(!x||x.ok!==true)throw fail(401,'denied');
+  res.status(200).json({ok:true,bpm:x.bpm!=null?Math.round(Number(x.bpm)):null,recorded_at:x.bpm!=null?x.recorded_at:null,source:'reaction-speed:tap-v2'});
+ });
  h.report=wrap(async(req,res)=>{
   const origin=cors(req,res);if(!origin)throw fail(403,'origin');
   const hdr=req.headers?.authorization;if(typeof hdr!=='string'||!/^Bearer [A-Za-z0-9_-]{40,48}$/.test(hdr))throw fail(401,'token');
@@ -181,6 +190,8 @@ function mountReporting(app,express,reporting){
  app.options('/reporting/report',reporting.preflight);
  app.post('/reporting/exchange',json,reporting.exchange);
  app.post('/reporting/report',json,reporting.report);
+ app.options('/reporting/personal-bpm',reporting.preflight);
+ app.post('/reporting/personal-bpm',json,reporting.personalBpm);
  app.get('/reporting/facilitator',reporting.facilitator);
  app.get('/reporting/management',reporting.management);
  app.get('/reporting/executive',reporting.executive);
