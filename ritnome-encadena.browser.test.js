@@ -69,13 +69,17 @@ const STUB=`(function(){var calls=window.__calls=[];window.__pb=[];var api={mode
   ok(sync.n>=3&&sync.vis===sync.n&&sync.max<30,'each note sounds at its scheduled time and its drum lights within 30 ms (max '+sync.max.toFixed(1)+' ms)');
   const gaps=await p.evaluate(()=>{const n=window.__enc.filter(x=>x.kind==='note').slice(-2);return n[1].perf-n[0].perf});
   ok(Math.abs(gaps-500)<1,'phrase notes are spaced by the playback tempo (500 ms at 120 BPM)');
+  await p.click('#replayBtn');await p.waitForFunction(()=>!!document.querySelector('.drum.hit'));
+  const hd=await p.evaluate(()=>{const d=document.querySelector('.drum.hit'),h=d.querySelector('.head'),last=window.__noteVis[window.__noteVis.length-1];return {fill:getComputedStyle(h).fill,filter:getComputedStyle(d.querySelector('svg')).filter,same:+d.dataset.i===last.i,lag:performance.now()-last.vis}});
+  ok(hd.fill==='rgb(255, 228, 107)'&&/drop-shadow/.test(hd.filter)&&hd.same,'the active drumhead lights up bright gold with a glow, on the drum that is sounding');
+  await waitTurn(p);
   // gentle retry: wrong drum
   const before=await p.evaluate(()=>ENC.state().seq.slice());const wrong=(before[0]+1)%3;await tapDrum(p,wrong);
   ok(await p.evaluate(b=>/Escuchemos otra vez/.test(document.getElementById('pmsg').textContent)&&JSON.stringify(ENC.state().seq)===JSON.stringify(b)&&ENC.state().rounds===0,before),'wrong drum: "Escuchemos otra vez", same phrase, nothing lost');
   await waitTurn(p);
   // unlimited replay
   for(let i=0;i<4;i++){await p.click('#replayBtn');await waitTurn(p)}
-  ok(await p.evaluate(b=>ENC.state().replays===4&&JSON.stringify(ENC.state().seq)===JSON.stringify(b),before),'"Escuchar otra vez": unlimited, the phrase stays the same');
+  ok(await p.evaluate(b=>ENC.state().replays===5&&JSON.stringify(ENC.state().seq)===JSON.stringify(b),before),'"Escuchar otra vez": unlimited, the phrase stays the same');
   // free memory: any pace
   await playPhrase(p,1500);await p.waitForFunction(()=>ENC.state().rounds===1);
   ok(true,'free memory: slow playing (1.5 s between notes) is accepted — order only');
@@ -88,14 +92,26 @@ const STUB=`(function(){var calls=window.__calls=[];window.__pb=[];var api={mode
   let c=await calls(p);const cps=c.filter(x=>x[0]==='checkpoint'),prs=c.filter(x=>x[0]==='progress');
   ok(c[0][0]==='start'&&c[0][1].mode==='individual'&&cps.length===1&&cps[0][1].games_completed===1&&cps[0][1].group_bpm===120&&prs.length===1,'completed game reported once: individual station, games_completed 1, playback tempo as the activity tempo');
   const pg=prs[0][1];
-  ok(pg.setting==='encadena-libre-v1'&&pg.result.protocol==='encadena-v1'&&pg.result.status==='complete'&&pg.result.mode==='free'&&pg.result.rounds_goal===5&&pg.result.rounds_completed===5&&pg.result.longest_sequence===6&&pg.result.replays===4&&pg.result.tempo===120&&pg.result.tempo_source==='adjusted'&&pg.result.groove===false&&typeof pg.result.duration_s==='number','progress: rounds, longest phrase, replays, duration, tempo and its source, groove');
+  ok(pg.setting==='encadena-libre-v1'&&pg.result.protocol==='encadena-v1'&&pg.result.status==='complete'&&pg.result.mode==='free'&&pg.result.rounds_goal===5&&pg.result.rounds_completed===5&&pg.result.longest_sequence===6&&pg.result.replays===5&&pg.result.tempo===120&&pg.result.tempo_source==='adjusted'&&pg.result.groove===false&&typeof pg.result.duration_s==='number','progress: rounds, longest phrase, replays, duration, tempo and its source, groove');
   ok(noPersonal(c),'no personal_bpm anywhere');
+  const best=await p.evaluate(()=>ENC.state().best.slice());
+  ok(best.length===6&&await p.evaluate(()=>!document.getElementById('creation').hidden),'"Escucha tu creación" offered: the longest phrase played back (6 notes)');
+  const callsBefore=(await calls(p)).length;
+  await p.click('#listenBtn');await p.waitForTimeout(3600);
+  const cr=await p.evaluate(()=>window.__enc.filter(x=>x.kind==='creation'));
+  ok(cr.length===6&&cr.map(x=>x.i).join()===best.join()&&cr.slice(1).every((x,i)=>Math.abs(x.perf-cr[i].perf-500)<1),'creation replays exactly that phrase at the selected tempo (120 BPM)');
+  await p.click('#listenBtn');await p.waitForTimeout(600);
+  ok((await calls(p)).length===callsBefore,'listening to the creation (twice) sends no report');
   if(OUT)await p.screenshot({path:path.join(OUT,'enc-result-tablet.png')});
+  const ixAtComplete=(await calls(p)).filter(x=>x[0]==='checkpoint')[0][1].interactions;
   // continued play: no second completion report
   await p.click('#contBtn');await rounds(p,2);await p.waitForFunction(()=>ENC.state().rounds>=6);
   ok(await p.evaluate(()=>/^Ronda \d+$/.test(document.getElementById('tag').textContent)),'continued play shows open rounds beyond the goal');
   await p.click('#finishBtn');await p.evaluate(()=>dispatchEvent(new PageTransitionEvent('pagehide')));
-  c=await calls(p);ok(c.filter(x=>x[0]==='progress').length===1&&c.filter(x=>x[0]==='checkpoint').length===1,'continued play, Finish and leaving do not report again');
+  c=await calls(p);const cks=c.filter(x=>x[0]==='checkpoint');
+  ok(c.filter(x=>x[0]==='progress').length===1&&cks.every(x=>x[1].games_completed===1),'continued play, Finish and leaving: no second completion (games_completed stays 1, one progress record)');
+  ok(cks.length===2&&cks[1][1].interactions>ixAtComplete,'continued play keeps recreational participation: Finish sends the extra touches ('+ixAtComplete+' → '+cks[1][1].interactions+')');
+  ok(await p.evaluate(()=>ENC.state().best.length>6&&!document.getElementById('creation').hidden),'the creation grows with continued play');
   const ix=await p.evaluate(()=>ENC.counts().interactions);ok(ix>=30,'interactions count drum touches ('+ix+')');
   const keys=await p.evaluate(()=>Object.keys(localStorage));ok(keys.every(k=>['ritnome-bpm-lang','ritnome-encadena'].includes(k)),'only Ritnome storage keys ('+keys.join(', ')+')');
   ok(net.length===0,'no request to any other host: no athlete database, no vreaction.com');
@@ -167,6 +183,7 @@ const STUB=`(function(){var calls=window.__calls=[];window.__pb=[];var api={mode
   ok(r.t==='Sesión parcial'&&r.b==='3 de 5 rondas'&&r.cont,'finish at rest: partial session (3 of 5), no "keep playing"');
   let c=await calls(p);const pg=c.filter(x=>x[0]==='progress');
   ok(pg.length===1&&pg[0][1].result.status==='partial'&&pg[0][1].result.rounds_completed===3&&c.filter(x=>x[0]==='checkpoint').every(x=>x[1].games_completed===0),'partial reported once, not a completed game');
+  ok(await p.evaluate(()=>document.getElementById('creation').hidden===false),'partial session with rounds: creation offered');
   await p.click('#againBtn');await p.evaluate(()=>{dispatchEvent(new PageTransitionEvent('pagehide'));dispatchEvent(new PageTransitionEvent('pagehide'))});
   c=await calls(p);const l=c.filter(x=>x[0]==='progress');ok(l.length===2&&l[1][1].result.status==='participation'&&noPersonal(c),'leaving during the practice: reported once as participation; never personal_bpm');
   await ctx.close();}
@@ -192,6 +209,8 @@ const STUB=`(function(){var calls=window.__calls=[];window.__pb=[];var api={mode
    return {w:Math.min(...ds.map(r=>r.width)),h:Math.min(...ds.map(r=>r.height)),inView:ds.every(r=>r.top>=0&&r.bottom<=innerHeight+1),ctl:c.every(r=>r.bottom<=innerHeight+1&&r.height>=56),hs:document.documentElement.scrollWidth<=innerWidth}});
   if(OUT)await p.screenshot({path:path.join(OUT,'enc-play-'+name+'.png')});
   ok(a.hs&&a.btn&&a.font>=17,name+': start screen: no sideways scroll, buttons ≥48 px, text ≥17 px (min '+a.font+')');
+  const fit=await p.evaluate(()=>[...document.querySelectorAll('.drum b')].every(x=>{const r=x.getBoundingClientRect(),d=x.parentElement.getBoundingClientRect();return x.scrollWidth<=x.clientWidth+1&&r.left>=d.left+2&&r.right<=d.right-2&&r.height<parseFloat(getComputedStyle(x).fontSize)*1.6&&parseFloat(getComputedStyle(x).fontSize)>=14}));
+  ok(fit,name+': all three drum names fit on one line inside their drums (≥14 px)');
   ok(b.w>=100&&b.h>=(name==='phone-landscape'?120:180)&&b.inView&&b.ctl&&b.hs,name+': drums '+Math.round(b.w)+'×'+Math.round(b.h)+' px on screen; Listen again / Pause / Finish ≥56 px visible');
   await ctx.close();}
 
