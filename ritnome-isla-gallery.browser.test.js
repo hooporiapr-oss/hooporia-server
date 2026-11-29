@@ -63,5 +63,15 @@ ok(await q.evaluate(()=>{const r=document.getElementById('art-ISLA-004').getBoun
 await q.goto('http://localhost:5814/isla.html#rl=abc');await q.reload();await q.waitForSelector('.piece');await q.click('#art-ISLA-001');
 ok((await q.getAttribute('#vPlay','href')).endsWith('#rl=abc'),'tour: institutional launch code carried to the engine');
 ok(!pe.length,'tour: no page errors');await m.close()}
+// Refinements: no Identidad musical in gallery navigation, tighter intro, pinned controls never cover text
+{const m=await b.newContext({viewport:{width:390,height:844}});const q=await m.newPage();
+await q.goto('http://localhost:5814/isla.html');await q.waitForSelector('.piece');
+ok(await q.evaluate(()=>!document.querySelector('header a[href*="identidad"],footer a[href*="identidad"]')),'gallery navigation has no Identidad musical link');
+ok(await q.evaluate(()=>document.querySelector('.piece').getBoundingClientRect().top<600),'phone: first artwork starts above 600px');
+ok(await q.evaluate(()=>document.querySelector('.motto').dataset.es==='Un pedacito de Puerto Rico, pieza por pieza.'),'signature phrase retained');
+for(const [w,h] of [[390,844],[360,640],[320,568]]){await q.setViewportSize({width:w,height:h});await q.goto('http://localhost:5814/isla.html');await q.waitForSelector('.piece');await q.click('#art-ISLA-004');await q.waitForTimeout(300);
+ok(await q.evaluate(()=>{const v=document.getElementById('viewer');v.scrollTop=v.scrollHeight;const bar=document.querySelector('.vbar').getBoundingClientRect(),a=document.getElementById('vAsk').getBoundingClientRect(),d=document.getElementById('vDesc').getBoundingClientRect();return a.bottom<=bar.top+1&&d.bottom<=bar.top+1&&bar.height<innerHeight*0.3}),'pinned controls never cover description or question at '+w+'x'+h);
+ok(await q.evaluate(()=>document.getElementById('vPrev').getAttribute('aria-label')&&document.getElementById('vNext').getAttribute('aria-label')),'previous/next keep accessible names at '+w)}
+await m.close()}
 await p.setViewportSize({width:1280,height:800});
 await b.close();sv.close();console.log('Isla gallery: PASS '+pass+' / FAIL '+fail);process.exit(fail?1:0)})()
