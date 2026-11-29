@@ -52,4 +52,16 @@ ok(PUBLIC.every(f=>{const hs=[...rd(f).matchAll(/https?:\/\/([a-z0-9.-]+)/g)].ma
 ok(PUBLIC.every(f=>!/checkout\.stripe|buy\.stripe|add to cart|añadir al carrito|comprar|\$\s?[0-9]+\.[0-9]{2}\b/i.test(vis(rd(f)))),'no purchase controls or merchandise prices');
 const ed=fs.readFileSync(path.join(BPM,'isla/editions.js'),'utf8');
 ok(/enabled:false/.test(ed),'merchandise stays disabled (isla/editions.js enabled:false)');
-console.log('Website Phase 1: PASS '+pass+' / FAIL '+fail);process.exit(fail?1:0);
+// Phase 2 (visual identity)
+const GAMES=['recreation-sopa.html','recreation-domino.html','recreation-solitario.html','recreation-isla.html'];
+ok(fs.existsSync(path.join(BPM,'identidad-musical.html')),'Identidad Musical page exists');
+if(fs.existsSync(path.join(BPM,'identidad-musical.html'))){const im=rd('identidad-musical.html');
+ok(/Reaction Speed/.test(im)&&/Encadena/.test(im)&&/Conga Party/.test(im)&&/data-en=/.test(im)&&/<html lang="es/.test(im),'Identidad Musical names the three foundations and is bilingual');
+ok(/BPM personal/.test(im)&&/Tempo de reproducci/.test(im)&&!/cl[ií]nic[oa]s? (?:eficaz|probad)|trata(?:miento)? (?:de|para) (?:demencia|alzheimer)/i.test(im),'Identidad Musical separates personal BPM from playback tempo, no clinical claims');}
+ok(PUBLIC.concat(['identidad-musical.html']).every(f=>/ritnome-site\.css/.test(rd(f))),'every public page loads the shared teal-and-gold layer');
+ok(fs.existsSync(path.join(BPM,'ritnome-site.css'))&&/#e2b85a|--gold:#e2b85a/.test(fs.readFileSync(path.join(BPM,'ritnome-site.css'),'utf8')),'shared layer defines the gold identity');
+ok(GAMES.every(f=>/ritnome-game\.css/.test(rd(f))&&!/fonts\.(googleapis|gstatic)/.test(rd(f))),'game headers use the identity layer and no outside font host');
+ok(!/ff686c|7ab7ff|bca0ff/i.test(rd('index.html').replace(/<style>[\s\S]*?<\/style>/,'')),'home page has no rainbow circles');
+ok(/site-foot/.test(rd('index.html'))&&/identidad-musical\.html/.test(rd('index.html')),'home page has the shared footer and links the musical identity page');
+if(fs.existsSync(path.join(BPM,'identidad-musical.html'))){const im2=rd('identidad-musical.html');ok(/Toca el c[ií]rculo cuando aparezca/.test(im2)&&/Tap the circle when it appears/.test(im2)&&!/Toca con el pulso|Tap along with the beat/.test(im2),'Identidad Musical describes Reaction Speed as a visual-signal response (ES+EN), not beat synchronization');}
+console.log('Website Phase 1+2: PASS '+pass+' / FAIL '+fail);process.exit(fail?1:0);
