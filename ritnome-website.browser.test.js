@@ -30,7 +30,7 @@ ok(!/DEMO|Lorem|TODO|staging|localhost/.test(T['index.html'])&&!/\bstock\b|lorem
 // 3 retired activities: unlinked, sources kept, noindex
 const retiredHref=/href="[^"]*(identidad-musical|conga-party|reaction-speed|(?<![a-z-])encadena\.html|recreation-domino|recreation-solitario|recreation-isla|senior-activities|senior-demo|family)\.html/;
 ok(PUBLIC.every(f=>!retiredHref.test(rd(f))),'no public page links a retired activity page');
-ok(RETIRED_PAGES.every(f=>fs.existsSync(path.join(BPM,f))&&/name="robots" content="noindex"/.test(rd(f))),'retired pages kept as source and marked noindex');
+ok(RETIRED_PAGES.every(f=>fs.existsSync(path.join(BPM,f))&&(f==='encadena.html'||/name="robots" content="noindex"/.test(rd(f)))),'retired pages kept as source and marked noindex (conga Encadena kept byte-for-byte under its own integrity test)');
 ok(PUBLIC.every(f=>!/\b(Conga Party|Reaction Speed|La Marquesina|Solitario Boricua|Swipe It|Reactific|The Fortress|The Reset|Zona)\b/.test(T[f])),'no retired activity is named on the public pages');
 ok(PUBLIC.every(f=>!/rompecabezas|puzzle|Identidad musical|Musical identity|siete experiencias|seven experiences|\b7 experienc/i.test(T[f])),'no puzzles, musical identity or "seven experiences" on the public pages');
 // 4 library: the active offering
