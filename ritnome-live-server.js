@@ -4,6 +4,7 @@ const express=require('express');
 const Stripe=require('stripe');
 const {createClient}=require('@supabase/supabase-js');
 const {createLiveRuntime}=require('./ritnome-live-runtime');
+const {createNotifier}=require('./ritnome-trial-request');
 const required=name=>{const v=process.env[name];if(!v)throw Error('Missing '+name);return v;};
 async function main(){
  const port=Number(process.env.PORT||10000);
@@ -37,7 +38,7 @@ async function main(){
  // The new dedicated schema and isolation must be verified by the DB readiness RPC.
  const ready=await base.rpc('ritnome_live_release_ready');
  if(ready.error||ready.data!==true)throw Error('Database release not ready');
- const runtime=createLiveRuntime({express,stripe,base,auth,secret,priceId,portalConfig,supabaseUrl:url,publishableKey,livemode:true,enabled:true});
+ const runtime=createLiveRuntime({express,stripe,base,auth,secret,priceId,portalConfig,supabaseUrl:url,publishableKey,livemode:true,enabled:true,notify:createNotifier()});
  const server=runtime.app.listen(port,'0.0.0.0',()=>{runtime.start();console.log('Ritnome institutional ready');});
  let stopping=false;
  async function shutdown(){if(stopping)return;stopping=true;const deadline=setTimeout(()=>process.exit(1),20000);deadline.unref();server.close();await runtime.stop();clearTimeout(deadline);process.exit(0);}

@@ -43,7 +43,7 @@ ok(!/recreation-isla\.html|vPlay|piezas|pieces/i.test(vis(isla))&&/isla-juegos\.
 ok(/Un pedacito de Puerto Rico, pieza por pieza\./.test(isla),'gallery keeps its signature phrase');
 // 6 commercial terms and enrollment
 ok(['index.html','institutional.html','library.html','samples.html'].every(f=>/\$149/.test(T[f])&&/14 d[ií]as|14-day/.test(T[f])),'$149/month + IVU and 14-day trial on home, institutional, library and samples');
-ok(/institutional\.ritnome\.com\/enroll/.test(idx)&&/institutional\.ritnome\.com\/desk/.test(idx)&&/mailto:gostardigital@gmail\.com\?subject=Ritnome/.test(idx),'invitation enrollment, desk sign-in and trial request preserved');
+ok(/institutional\.ritnome\.com\/request-trial/.test(idx)&&/institutional\.ritnome\.com\/enroll/.test(idx)&&/institutional\.ritnome\.com\/desk/.test(idx)&&/mailto:gostardigital@gmail\.com\?subject=Ritnome/.test(idx),'trial request form, invitation enrollment, desk access and the secondary email contact preserved');
 const pdfs=fs.readdirSync(path.join(BPM,'samples')).filter(f=>f.endsWith('.pdf'));
 ok(pdfs.length===10&&/samples\.html/.test(idx),'Progress View: the five report formats (10 PDFs, ES+EN) preserved');
 {const txt=(T['index.html']+' '+T['isla-juegos.html']+' '+T['library.html']+' '+T['recreation.html']+' '+rd('isla/experiencias.js').replace(/^\/\*[\s\S]*?\*\//,'')).replace(/[^.]*(no tratamiento|not medical|no son evaluaciones|not assessments)[^.]*\./gi,' ');
