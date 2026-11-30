@@ -39,6 +39,9 @@ function createLiveRuntime({express,stripe,base,auth,secret,priceId,portalConfig
   app.get('/enroll.js',(_req,res)=>{pageHeaders(res);res.sendFile(path.join(__dirname,'ritnome-live-enroll.js'));});
   app.get('/desk',(_req,res)=>{pageHeaders(res);res.sendFile(path.join(__dirname,'ritnome-desk.html'));});
   app.get('/report',(_req,res)=>{pageHeaders(res);res.sendFile(path.join(__dirname,'ritnome-report.html'));});
+  app.get('/favicon.ico',(_req,res)=>{res.set('Cache-Control','public, max-age=86400');res.type('image/x-icon');res.sendFile(path.join(__dirname,'favicon.ico'));});
+  app.get('/favicon-32.png',(_req,res)=>{res.set('Cache-Control','public, max-age=86400');res.type('image/png');res.sendFile(path.join(__dirname,'favicon-32.png'));});
+  app.get('/apple-touch-icon.png',(_req,res)=>{res.set('Cache-Control','public, max-age=86400');res.type('image/png');res.sendFile(path.join(__dirname,'apple-touch-icon.png'));});
   app.get('/logo.png',(_req,res)=>{res.set('Cache-Control','public, max-age=86400');res.type('image/png');res.sendFile(path.join(__dirname,'ritnome-logo.png'));});
   app.get('/record',(_req,res)=>{pageHeaders(res);res.sendFile(path.join(__dirname,'ritnome-record.html'));});
   app.get('/record.js',(_req,res)=>{res.set('Cache-Control','no-store');res.type('application/javascript');res.sendFile(path.join(__dirname,'ritnome-record.js'));});
