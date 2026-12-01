@@ -22,8 +22,9 @@ let pass=0;const ok=(n,c)=>{assert.ok(c,n);pass++;console.log('✔ '+n);};
   [`INSERT INTO public.ritnome_facility_plan(livemode,facility_id,sessions_per_week) VALUES (true,$1,5) ON CONFLICT DO NOTHING`,[FAC]],
   [`INSERT INTO public.ritnome_facility_session(id,livemode,facility_id,user_id,auth_session,role) VALUES ('5e551099-0000-0000-0000-00000000000f',true,$1,$2,$3,'facilitator')`,[FAC,F,SF]]])await db.query(q,p);
  const pr=t=>`(('${t}'::timestamp) AT TIME ZONE 'America/Puerto_Rico')`;
- const ym=new Date().toISOString().slice(0,7);const day=n=>`${ym}-${String(n).padStart(2,'0')}`;
- const todayPR=(await db.query(`SELECT public.ritnome_pr_today() d`)).rows[0].d;const dnum=Math.max(3,Math.min(Number(String(todayPR).slice(8,10)),28));
+ // seeded days must never lie in the future (calendar-safe on the 1st and 2nd of a month: the sessions then share today's date)
+ const _pr=new Date(Date.now()-4*3600e3);const ym=_pr.toISOString().slice(0,7);const day=n=>`${ym}-${String(n).padStart(2,'0')}`;
+ const todayPR=(await db.query(`SELECT public.ritnome_pr_today() d`)).rows[0].d;const dnum=Math.min(Number(String(todayPR).slice(8,10)),28);
  const mk=async(d,acts,source='plan')=>{const rs=(await db.query(`INSERT INTO public.ritnome_recreation_session(livemode,facility_id,session_id,facilitator_user_id,source,planned_minutes,status,started_at,ended_at) VALUES (true,$1,'5e551099-0000-0000-0000-00000000000f',$2,$3,20,'closed',${pr(d+' 10:00')},${pr(d+' 10:20')}) RETURNING id`,[FAC,F,source])).rows[0].id;
   let m=0;for(const [a,mins,head] of acts){const run=(await db.query(`INSERT INTO public.ritnome_activity_run(run_id,livemode,facility_id,session_id,facilitator_user_id,activity_key,recreation_session_id,started_at,last_event_at,ended_at,status,headcount,participations,mode) VALUES (gen_random_uuid(),true,$1,'5e551099-0000-0000-0000-00000000000f',$2,$3,$4,${pr(d+' 10:00')}+interval '${m} minutes',${pr(d+' 10:00')}+interval '${m+mins} minutes',${pr(d+' 10:00')}+interval '${m+mins} minutes','closed',$5,$5,'group') RETURNING run_id`,[FAC,F,a,rs,head])).rows[0].run_id;
    await db.query(`INSERT INTO public.ritnome_activity_event(run_id,seq,kind,payload) VALUES ($1,1,'start',$2::jsonb)`,[run,JSON.stringify(a==='conga-party'?{group_bpm:92}:a==='reaction-speed'?{setting:'comfort'}:{})]);m+=mins;}};

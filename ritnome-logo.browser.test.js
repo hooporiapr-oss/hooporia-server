@@ -13,7 +13,7 @@ ok(fs.readFileSync(path.join(BPM,'ritnome-logo.png')).equals(fs.readFileSync(pat
 ok(['favicon.ico','favicon-32.png','apple-touch-icon.png'].every(f=>fs.existsSync(path.join(BPM,f))&&fs.existsSync(path.join(H,f))),'favicon files present on the website and the desk server');
 const rt=fs.readFileSync(path.join(H,'ritnome-live-runtime.js'),'utf8');
 ok(/'\/favicon\.ico'/.test(rt)&&/'\/favicon-32\.png'/.test(rt)&&/'\/apple-touch-icon\.png'/.test(rt)&&/'\/logo\.png'/.test(rt),'server routes: logo and favicons');
-const PAGES=['index','institutional','library','samples','recreation','recreation-sopa','isla','isla-juegos'];
+const PAGES=['index','institutional','library','samples','recreation','recreation-sopa','isla','isla-juegos','naipes-solitario'];
 ok(PAGES.every(p=>/rel="icon" href="\/favicon\.ico"/.test(fs.readFileSync(path.join(BPM,p+'.html'),'utf8'))&&/apple-touch-icon/.test(fs.readFileSync(path.join(BPM,p+'.html'),'utf8'))),'favicon declared on every active page');
 ok(['ritnome-desk','ritnome-live-enroll','ritnome-enroll','ritnome-report','ritnome-record','ritnome-journey'].every(f=>/rel="icon"/.test(fs.readFileSync(path.join(H,f+'.html'),'utf8'))),'favicon declared on desk, enrollment and report pages');
 ok(['ritnome-report','ritnome-record','ritnome-journey'].every(f=>/\/logo\.png/.test(fs.readFileSync(path.join(H,f+(f==='ritnome-report'?'.html':'.js')),'utf8'))),'Progress View report headers use the official logo');

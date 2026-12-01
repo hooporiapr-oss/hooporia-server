@@ -23,8 +23,9 @@ let pass=0;const ok=(n,c)=>{assert.ok(c,n);pass++;console.log('✔ '+n);};
   [`INSERT INTO public.ritnome_facility_session(id,livemode,facility_id,user_id,auth_session,role) VALUES ('5e551099-0000-0000-0000-00000000000f',true,$1,$2,$3,'facilitator')`,[FAC,F,SF]]])await db.query(q,p);
  // fixtures: this month, 3 facilitated sessions (one with three activities), Puerto Rico times
  const pr=t=>`(('${t}'::timestamp) AT TIME ZONE 'America/Puerto_Rico')`;
- const ym=new Date().toISOString().slice(0,7);const day=n=>`${ym}-${String(n).padStart(2,'0')}`;
- const todayPR=(await db.query(`SELECT public.ritnome_pr_today() d`)).rows[0].d;const dnum=Math.max(3,Math.min(Number(String(todayPR).slice(8,10)),28));
+ // seeded days must never lie in the future (calendar-safe on the 1st and 2nd of a month: the sessions then share today's date)
+ const _pr=new Date(Date.now()-4*3600e3);const ym=_pr.toISOString().slice(0,7);const day=n=>`${ym}-${String(n).padStart(2,'0')}`;
+ const todayPR=(await db.query(`SELECT public.ritnome_pr_today() d`)).rows[0].d;const dnum=Math.min(Number(String(todayPR).slice(8,10)),28);
  const mk=async(d,acts)=>{const rs=(await db.query(`INSERT INTO public.ritnome_recreation_session(livemode,facility_id,session_id,facilitator_user_id,source,planned_minutes,status,started_at,ended_at) VALUES (true,$1,'5e551099-0000-0000-0000-00000000000f',$2,'plan',20,'closed',${pr(d+' 10:00')},${pr(d+' 10:20')}) RETURNING id`,[FAC,F])).rows[0].id;
   let m=0;for(const [a,mins,head] of acts){await db.query(`INSERT INTO public.ritnome_activity_run(run_id,livemode,facility_id,session_id,facilitator_user_id,activity_key,recreation_session_id,started_at,last_event_at,ended_at,status,headcount,participations,mode) VALUES (gen_random_uuid(),true,$1,'5e551099-0000-0000-0000-00000000000f',$2,$3,$4,${pr(d+' 10:00')}+interval '${m} minutes',${pr(d+' 10:00')}+interval '${m+mins} minutes',${pr(d+' 10:00')}+interval '${m+mins} minutes','closed',$5,$5,'group')`,[FAC,F,a,rs,head]);m+=mins;}};
  await mk(day(Math.max(1,dnum-2)),[['conga-party',5,8],['la-marquesina',10,8],['recall',5,6]]);await mk(day(Math.max(1,dnum-1)),[['conga-party',10,12]]);await mk(day(dnum),[['conga-party',10,10],['the-reset',3,10]]);
@@ -78,7 +79,7 @@ let pass=0;const ok=(n,c)=>{assert.ok(c,n);pass++;console.log('✔ '+n);};
  await p.goto(SERVICE+'/desk');await p.waitForTimeout(900);await p.click('[data-tab=progress]');await p.waitForTimeout(700);await p.click('[data-card=exec]');await p.waitForTimeout(300);
  const dl=p.waitForEvent('download',{timeout:5000});await p.click('#csv');const d=await dl;const csvPath=path.join(process.env.RITNOME_OUT||'/tmp','ritnome-mgmt-test.csv');await d.saveAs(csvPath);const csv=fs.readFileSync(csvPath,'utf8');
  const cell=k=>{const m=csv.split(/\r?\n/).find(l=>l.replace(/"/g,'').startsWith(k+','));return m?m.replace(/"/g,'').split(',')[1]:null;};
- ok('CSV export carries the same sessions, activity runs, participations and planned target as the report',Number(cell('sessions'))===Number(ex.summary.sessions)&&Number(cell('activity_runs'))===Number(ex.summary.activity_runs)&&Number(cell('participations'))===Number(ex.summary.participations)&&Number(cell('planned_sessions'))===Number(ex.summary.planned_sessions));
+  ok('CSV export carries the same sessions, activity runs, participations and planned target as the report',Number(cell('sessions'))===Number(ex.summary.sessions)&&Number(cell('activity_runs'))===Number(ex.summary.activity_runs)&&Number(cell('participations'))===Number(ex.summary.participations)&&Number(cell('planned_sessions'))===Number(ex.summary.planned_sessions));
  // facilitator: page loads, data refused
  const ctx2=await browser.newContext({viewport:{width:1100,height:1500}});const f=await ctx2.newPage();f.on('pageerror',e=>errs.push(e.message));
  await f.goto(SERVICE+'/desk');await f.fill('#email','staff@a');await f.fill('#password','pw');await f.click('#form button[type=submit]');await f.waitForTimeout(900);

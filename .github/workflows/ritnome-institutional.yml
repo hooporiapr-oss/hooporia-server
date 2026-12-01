@@ -80,3 +80,5 @@ jobs:
       - run: RITNOME_BPM_DIR="$PWD/site" node ritnome-website.browser.test.js
       - run: RITNOME_BPM_DIR="$PWD/site" node ritnome-isla-experiencias.browser.test.js
       - run: RITNOME_BPM_DIR="$PWD/site" node ritnome-logo.browser.test.js
+      - run: RITNOME_BPM_DIR="$PWD/site" node ritnome-naipes-engine.test.js
+      - run: RITNOME_BPM_DIR="$PWD/site" node ritnome-naipes-solitario.browser.test.js
