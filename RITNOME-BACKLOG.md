@@ -29,6 +29,12 @@ Items found during the game-by-game review. They are recorded here and are not p
 - Effect: the one-line summary can blend two different measurement protocols. The fictional sample reproduces this because it mirrors the real calculation.
 - Proposed: compute the summary range and count for tap-v2 only, and report legacy comfort-mode readings on a separate, labeled line. This changes reporting logic and the R5 SQL, so it needs its own cycle with approval. No change to stored historical records.
 
+### B5 — Naipes Solitario browser test is intermittently timing-sensitive under load
+- Found: Mayor o Menor full regression, 2026-12-01 (also seen once in the Parejas cycle).
+- ritnome-naipes-solitario.browser.test.js occasionally fails a few checks ("Keep playing" keeps the game, draw three turns three cards, the three cards are fanned) or produces no output when the machine is busy with other suites. In isolation it passes 74/0 every time, including three consecutive reruns. No product defect was found: the failures are fixed-delay waits that are too short when the browser is slow.
+- Effect: a loaded run can show a false failure. It has never indicated a real problem in the game.
+- Proposed: replace the fixed waits in that test with waits on the page state (as the Mayor o Menor and Parejas tests do). Do not remove or weaken any check. Own cycle, test-only change.
+
 ## Temporary suspensions (Ritnome catalog only)
 - Zona — paused 2026-11-28; Ritnome-owned ritnome.com/zona.html is a candidate (Game 07, on hold).
 - Zona Roja — paused 2026-11-28 (athlete-database writes; score reported as BPM). Review: Game 08.

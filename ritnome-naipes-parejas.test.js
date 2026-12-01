@@ -72,7 +72,7 @@ ok(deck.standard.length === 52 && deck.jokers.length === 2 && deck.backs.length 
 // catalog and page
 { const cat = require('./ritnome-activity-catalog'); const a = cat.byKey.get('parejas-boricuas');
   ok(a && a.available && a.category === 'naipes' && a.mode === 'individual' && a.origin === 'https://ritnome.com' && fs.existsSync(path.join(BPM, a.path.slice(1))), 'catalog: Parejas Boricuas is offered under Naipes Boricuas and its page exists');
-  ok(cat.activities.filter((x) => x.available).length === 7, 'catalog: seven active activities');
+  ok(cat.activities.filter((x) => x.available).length === 8, 'catalog: eight active activities (Mayor o Menor added)');
   const page = fs.readFileSync(path.join(BPM, a.path.slice(1)), 'utf8');
   ok(/window\.INSTITUCIONAL=\{mode:'individual',done:\{id:'gameDone'/.test(page) && /institucional\.js/.test(page), 'the page reports each completed board through the institutional session');
   ok(!/<img[^>]+src="(?!\/ritnome-logo\.png)[^"]*"/.test(page), 'the page itself carries no artwork other than the Ritnome logo (cards come from the approved manifest)'); }
