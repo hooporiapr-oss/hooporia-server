@@ -255,6 +255,20 @@ srv.listen(0, '127.0.0.1', async () => {
     await ctx.close();
   }
 
+
+  // institutional desk: the staff banner is a fixed bar at the bottom; it must never cover the game's own buttons
+  for (const [name, o] of [['ipad', devices['iPad (gen 7)']], ['phone', devices['iPhone 13']], ['tv', { viewport: { width: 1920, height: 1080 } }]]) {
+    const { ctx, p } = await open({ ...o, deviceScaleFactor: 1 });
+    await p.evaluate(() => { const css = document.createElement('style'); css.textContent = '.ri-banner{position:fixed;left:0;right:0;bottom:0;z-index:2147483000;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;background:#0f1a1f;border-top:3px solid #4fd1c5;font:600 16px/1.3 system-ui}.ri-banner button{font-size:16px;padding:12px 18px;border:2px solid #4fd1c5}'; document.head.appendChild(css); document.documentElement.classList.add('ritnome-institutional'); const bn = document.createElement('div'); bn.className = 'ri-banner'; bn.innerHTML = '<span>Lista</span><span><button class="ri-fin">Finalizar actividad</button></span>'; document.documentElement.appendChild(bn); window.dispatchEvent(new Event('resize')); });
+    await p.waitForTimeout(350);
+    const r = await p.evaluate(() => { const q = document.querySelector('.ri-banner').getBoundingClientRect(); return [...document.querySelectorAll('.tool:not([hidden])')].filter((t) => { const x = t.getBoundingClientRect(); return !(x.right <= q.left || x.left >= q.right || x.bottom <= q.top + 1 || x.top >= q.bottom); }).length; });
+    ok(r === 0, `${name}: with the institutional banner showing, no game button is covered`);
+    const reach = async (open, sel) => { await p.evaluate((o) => document.querySelector(o).click(), open); await p.waitForTimeout(250); return p.evaluate((ss) => ss.every((q) => { const el = document.querySelector(q); el.scrollIntoView({ block: 'center' }); const x = el.getBoundingClientRect(); const top = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2); return el === top || el.contains(top); }), sel); };
+    ok(await reach('#opts', ['#closeSet', '#restart']), `${name}: with the banner showing, the settings buttons can be reached`);
+    await p.evaluate(() => document.getElementById('closeSet').click());
+    await ctx.close();
+  }
+
   // 12. outside the desk the logo links home; no countdown, wagering or leaderboard words; full screen present
   {
     const { ctx, p } = await open({ viewport: { width: 1280, height: 860 } });
