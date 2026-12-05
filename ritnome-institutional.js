@@ -11,7 +11,7 @@
  if(!m){api.mode='none';return;}
  // Institutional mode is decided now; the code leaves the URL immediately.
  api.mode='pending';api.active=true;
- try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
+ try{window.history.replaceState(null,'',location.pathname+location.search);}catch(e){}
  document.documentElement.classList.add('ritnome-institutional','ritnome-pending');
  var code=m[1],token=null,run=null,seq=0,queue=[],sending=false,ended=false,listeners={},startedAt=0,lastCheckpoint=0,visible=true;
  var T={es:{pending:'Conectando con Ritnome…',ended:'Sesión finalizada. Pide a tu facilitador que inicie sesión.',ready:'Ritnome · modo institucional',finish:'Finalizar actividad',headcount:'¿Cuántas personas participan?',begin:'Comenzar',who:'¿Quién participa en esta estación?',nobody:'Sin identificador',change:'Participante',back:'Volver al panel',network:'Sin conexión; guardando para enviar.'},

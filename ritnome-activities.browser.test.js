@@ -67,6 +67,20 @@ const GATE={
  'la-isla':{athleteMode:async p=>{await p.goto('https://ritnome.com/recreation-isla.html');},
   inst:async p=>({nameHidden:true,preset:true,hub:true}),
   finishGame:async p=>{await p.evaluate(()=>{document.getElementById('completionModal').classList.add('active');});}},
+ // The Cinematic Collection (2026-12-05). FOCUS40 is finished by real play (10 numbers, fixed board); the others raise their own finale overlay.
+ 'cine-focus40':{athleteMode:async p=>{await p.goto('https://ritnome.com/focus40/');},
+  inst:async p=>({nameHidden:true,preset:true,hub:await p.evaluate(()=>!document.querySelector('[data-home]')&&![...document.querySelectorAll('a[href]')].some(a=>a.getAttribute('href')==='/'))}),
+  finishGame:async p=>{await p.click('#enter');await p.waitForTimeout(700);await p.click('#skip');await p.waitForTimeout(1600);await p.click('#segLevel button:text-is("10")');await p.click('#segSpeed button:text-is("Fijo")');await p.click('#start');await p.waitForTimeout(2500);
+   for(let n=1;n<=10;n++){await p.click(`.star[aria-label="${n}"]`);await p.waitForTimeout(350);}await p.waitForSelector('#finale.show',{timeout:15000});}},
+ 'cine-lelolai':{athleteMode:async p=>{await p.goto('https://ritnome.com/lelolai/');},
+  inst:async p=>({nameHidden:true,preset:true,hub:await p.evaluate(()=>!document.querySelector('[data-home]')&&![...document.querySelectorAll('a[href]')].some(a=>a.getAttribute('href')==='/'))}),
+  finishGame:async p=>{await p.click('#enter');await p.waitForTimeout(700);await p.click('#skip');await p.waitForTimeout(1600);await p.evaluate(()=>openOv('done'));}},
+ 'cine-parejas':{athleteMode:async p=>{await p.goto('https://ritnome.com/parejas/');},
+  inst:async p=>({nameHidden:true,preset:true,hub:await p.evaluate(()=>!document.querySelector('[data-home]')&&![...document.querySelectorAll('a[href]')].some(a=>a.getAttribute('href')==='/'))}),
+  finishGame:async p=>{await p.click('#enter');await p.waitForTimeout(700);await p.click('#skip');await p.waitForTimeout(1600);await p.evaluate(()=>openOv('win'));}},
+ 'cine-reflex':{athleteMode:async p=>{await p.goto('https://ritnome.com/reflex/');},
+  inst:async p=>({nameHidden:true,preset:true,hub:await p.evaluate(()=>!document.querySelector('[data-home]')&&![...document.querySelectorAll('a[href]')].some(a=>a.getAttribute('href')==='/'))}),
+  finishGame:async p=>{await p.click('#enter');await p.waitForTimeout(700);await p.click('#skip');await p.waitForTimeout(1600);await p.evaluate(()=>openOv('lvl'));}},
  'reactific':{athleteMode:async p=>{await p.goto('https://vreaction.com/vr-reactific.html');},
   inst:async p=>({nameHidden:await p.isHidden('#playerNameInputMain'),preset:await p.evaluate(()=>!document.getElementById('bpmInput').disabled&&document.getElementById('bpmInput').value==='60'),hub:true}),
   finishGame:async p=>{await p.evaluate(()=>{document.getElementById('screen-end').style.display='flex';});}}
@@ -98,7 +112,7 @@ const only=(process.env.RITNOME_ACTIVITIES||Object.keys(GATE).join(',')).split('
   const g=GATE[key];assert.ok(g,'gate script for '+key);
   const ctx=await browser.newContext({...devices['iPad (gen 7)'],deviceScaleFactor:1});const calls={inst:0,other:[]};
   await ctx.route(/^https?:\/\//,async rt=>{const u=new URL(rt.request().url());
-   if(dirs[u.origin]){const f=path.join(dirs[u.origin],u.pathname.slice(1)||'index.html');return fs.existsSync(f)?rt.fulfill({path:f}):rt.fulfill({status:404,body:''});}
+   if(dirs[u.origin]){const f=path.join(dirs[u.origin],(u.pathname.slice(1)||'index.html').replace(/\/$/,'/index.html'));return fs.existsSync(f)?rt.fulfill({path:f}):rt.fulfill({status:404,body:''});}
    if(u.origin==='https://institutional.ritnome.com'){if(u.pathname==='/ritnome-institutional.js')return rt.fulfill({path:path.join(__dirname,'ritnome-institutional.js'),contentType:'application/javascript'});
     calls.inst++;const resp=await rt.fetch({url:SERVICE+u.pathname+u.search});return rt.fulfill({response:resp});}
    if(/^fonts\.(googleapis|gstatic)\.com$/.test(u.host))return rt.abort();   // page fonts: no data, not counted
